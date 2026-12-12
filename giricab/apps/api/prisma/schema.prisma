@@ -1,0 +1,916 @@
+// GiriCab Prisma schema (v1)
+// PostgreSQL + PostGIS
+// Money: integer paise. Distances: meters. Durations: seconds. Timestamps: UTC.
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [postgis]
+}
+
+// =====================
+// ENUMS
+// =====================
+
+enum RegionStatus {
+  LIVE
+  BETA
+  COMING_SOON
+  PAUSED
+}
+
+enum BookingType {
+  ONE_WAY
+  ROUND_TRIP
+  MULTI_CITY
+  LOCAL_HOURLY
+  AIRPORT_TRANSFER
+  RAILWAY_TRANSFER
+  SIGHTSEEING
+}
+
+enum BookingStatus {
+  DRAFT
+  PENDING_PAYMENT
+  CONFIRMED
+  DRIVER_ASSIGNED
+  DRIVER_EN_ROUTE
+  DRIVER_ARRIVED
+  IN_TRIP
+  COMPLETED
+  CANCELLED_BY_CUSTOMER
+  CANCELLED_BY_DRIVER
+  CANCELLED_BY_ADMIN
+  NO_SHOW
+  RESCHEDULED
+  REFUNDED
+}
+
+enum PaymentStatus {
+  NOT_REQUIRED
+  PENDING
+  AUTHORIZED
+  CAPTURED
+  PARTIALLY_REFUNDED
+  REFUNDED
+  FAILED
+}
+
+enum PaymentMode {
+  RAZORPAY
+  CASH_TO_DRIVER
+  WALLET
+  BANK_TRANSFER
+}
+
+enum PaymentCollectionType {
+  FULL
+  PARTIAL_ADVANCE
+  PAY_DRIVER
+}
+
+enum DocumentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
+enum ActorType {
+  CUSTOMER
+  DRIVER
+  ADMIN
+  SYSTEM
+}
+
+enum VehicleCategorySlug {
+  HATCHBACK
+  SEDAN
+  SUV_ERtIGA
+  SUV_INNOVA_CRYSTA
+  TEMPO_TRAVELLER_12
+  TEMPO_TRAVELLER_17
+  LUXURY
+  EV
+}
+
+enum FuelType {
+  PETROL
+  DIESEL
+  CNG
+  EV
+  HYBRID
+}
+
+enum LocationType {
+  CITY
+  AIRPORT
+  RAILWAY
+  BUS_STAND
+  LANDMARK
+  CUSTOM
+}
+
+enum NotificationChannel {
+  SMS
+  WHATSAPP
+  EMAIL
+  PUSH
+}
+
+enum NotificationStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  FAILED
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  WAITING_ON_CUSTOMER
+  RESOLVED
+  CLOSED
+}
+
+// =====================
+// REGION / EXPANSION
+// =====================
+
+model Region {
+  id          String       @id @default(uuid())
+  slug        String       @unique
+  name        String
+  status      RegionStatus @default(COMING_SOON)
+  launchDate  DateTime?
+  timezone    String       @default("Asia/Kolkata")
+  currency    String       @default("INR")
+  supportPhone    String?
+  supportWhatsapp String?
+  languages       String[]  @default(["en", "hi"])
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  cities       City[]
+  routes       Route[]
+  fareRules    FareRule[]
+  serviceAreas ServiceArea[]
+  regionConfig RegionConfig?
+  stateTaxRules StateTaxRule[]
+  featureFlags RegionFeatureFlag[]
+  bookings     Booking[]
+  users        UserRegionScope[]
+}
+
+model RegionConfig {
+  id        String   @id @default(uuid())
+  regionId  String   @unique
+  region    Region   @relation(fields: [regionId], references: [id])
+
+  defaultAdvancePercentBps Int @default(2000) // 20%
+  freeCancellationHours    Int @default(24)
+  nightStartHour           Int @default(22)
+  nightEndHour             Int @default(5)
+  airportWaitMinutesFree   Int @default(60)
+  defaultWaitMinutesFree   Int @default(45)
+  waitChargePerHourPaise   Int @default(10000)
+  // JSON for flexible per-region policies
+  cancellationPolicy       Json?
+  metadata                 Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model RegionFeatureFlag {
+  id        String  @id @default(uuid())
+  regionId  String
+  region    Region  @relation(fields: [regionId], references: [id])
+  key       String  // e.g. SEAT_SHARING, CARE_RIDE, SNOW_READY, ROAD_BOARD
+  enabled   Boolean @default(false)
+  config    Json?
+
+  @@unique([regionId, key])
+}
+
+// =====================
+// LOCATIONS / ROUTES
+// =====================
+
+model City {
+  id        String   @id @default(uuid())
+  regionId  String
+  region    Region   @relation(fields: [regionId], references: [id])
+  name      String
+  state     String
+  slug      String
+  lat       Float
+  lng       Float
+  isHub     Boolean  @default(false)
+  isActive  Boolean  @default(true)
+  // PostGIS point for geospatial queries (managed via raw SQL migration)
+  // geom   geometry(Point, 4326)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  fromRoutes Route[] @relation("RouteFrom")
+  toRoutes   Route[] @relation("RouteTo")
+  locations  Location[]
+
+  @@unique([regionId, slug])
+  @@index([regionId, isActive])
+}
+
+model Location {
+  id        String       @id @default(uuid())
+  cityId    String?
+  city      City?        @relation(fields: [cityId], references: [id])
+  name      String
+  address   String?
+  state     String?
+  type      LocationType @default(CITY)
+  lat       Float
+  lng       Float
+  placeId   String?      // Google/Mappls place id
+  isActive  Boolean      @default(true)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  pickupBookings Booking[] @relation("BookingPickup")
+  dropBookings   Booking[] @relation("BookingDrop")
+
+  @@index([cityId])
+  @@index([type])
+}
+
+model ServiceArea {
+  id        String   @id @default(uuid())
+  regionId  String
+  region    Region   @relation(fields: [regionId], references: [id])
+  name      String
+  cityName  String
+  // polygon stored as GeoJSON in Json for ORM simplicity; real PostGIS polygon via migration
+  polygonGeoJson Json?
+  radiusKm  Int      @default(25)
+  surchargePaise Int  @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([regionId, isActive])
+}
+
+model Route {
+  id          String   @id @default(uuid())
+  regionId    String
+  region      Region   @relation(fields: [regionId], references: [id])
+  slug        String
+  fromCityId  String
+  toCityId    String
+  fromCity    City     @relation("RouteFrom", fields: [fromCityId], references: [id])
+  toCity      City     @relation("RouteTo", fields: [toCityId], references: [id])
+
+  distanceMeters          Int
+  typicalDurationSeconds  Int
+  isHillRoute             Boolean @default(false)
+  tollPaise               Int     @default(0)
+  stateTaxPaise           Int     @default(0) // default/legacy; prefer StateTaxRule
+  parkingPaise            Int     @default(0)
+  isActive                Boolean @default(true)
+  isSeasonalOpen          Boolean @default(true)
+  seasonalNote            String?
+  notes                   String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  fareRules FareRule[]
+  bookings  Booking[]
+
+  @@unique([regionId, slug])
+  @@index([regionId, isActive])
+  @@index([fromCityId, toCityId])
+}
+
+model StateTaxRule {
+  id              String   @id @default(uuid())
+  regionId        String
+  region          Region   @relation(fields: [regionId], references: [id])
+  stateCode       String   // e.g. HP, PB, CH, HR
+  vehicleCategory VehicleCategorySlug
+  entryTaxPaise   Int      @default(0)
+  permitFeePaise  Int      @default(0)
+  greenTaxPaise   Int      @default(0)
+  effectiveFrom   DateTime @default(now())
+  effectiveTo     DateTime?
+  isActive        Boolean  @default(true)
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([regionId, stateCode, isActive])
+}
+
+// =====================
+// USERS / RBAC
+// =====================
+
+model User {
+  id            String    @id @default(uuid())
+  phone         String    @unique
+  phoneVerified Boolean   @default(false)
+  email         String?   @unique
+  name          String?
+  avatarUrl     String?
+  isActive      Boolean   @default(true)
+  lastLoginAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  roles         UserRole[]
+  regionScopes  UserRegionScope[]
+  bookings      Booking[]       @relation("CustomerBookings")
+  driverProfile Driver?
+  vendorProfile Vendor?
+  wallet        Wallet?
+  reviews       Review[]
+  savedAddresses SavedAddress[]
+  auditActions  AuditLog[]      @relation("AuditActor")
+}
+
+model Role {
+  id          String   @id @default(uuid())
+  slug        String   @unique
+  name        String
+  description String?
+  isSystem    Boolean  @default(false) // seeded roles
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  permissions RolePermission[]
+  users       UserRole[]
+}
+
+model Permission {
+  id          String @id @default(uuid())
+  key         String @unique // e.g. "bookings:read", "fares:edit"
+  module      String
+  action      String
+  description String?
+
+  roles RolePermission[]
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model UserRole {
+  userId     String
+  roleId     String
+  assignedBy String?
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role       Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+}
+
+model UserRegionScope {
+  userId   String
+  regionId String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  region   Region @relation(fields: [regionId], references: [id], onDelete: Cascade)
+
+  @@id([userId, regionId])
+}
+
+// =====================
+// DRIVERS / VEHICLES / VENDORS
+// =====================
+
+model Vendor {
+  id          String   @id @default(uuid())
+  userId      String?  @unique
+  user        User?    @relation(fields: [userId], references: [id])
+  businessName String
+  contactName String
+  phone       String
+  email       String?
+  gstin       String?
+  commissionBps Int    @default(1200) // 12%
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  drivers  Driver[]
+  vehicles Vehicle[]
+}
+
+model Driver {
+  id              String   @id @default(uuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id])
+  vendorId        String?
+  vendor          Vendor?  @relation(fields: [vendorId], references: [id])
+
+  firstName       String
+  lastName        String?
+  dob             DateTime?
+  gender          String?
+  address         String?
+  city            String?
+  state           String?
+  languages       String[] @default(["hi"])
+
+  isActive        Boolean  @default(false)
+  isVerified      Boolean  @default(false)
+  isHillCertified Boolean  @default(false)
+  hillExperienceYears Int  @default(0)
+  snowDrivingExperience Boolean @default(false)
+  policeVerified  Boolean  @default(false)
+
+  ratingAvg       Decimal  @default(0) @db.Decimal(3, 2)
+  ratingCount     Int      @default(0)
+  tripsCompleted  Int      @default(0)
+
+  licenseNumber   String?
+  licenseExpiry   DateTime?
+  aadhaarLast4    String?
+  profilePhotoUrl String?
+
+  currentLat      Float?
+  currentLng      Float?
+  isAvailable     Boolean  @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  documents DriverDocument[]
+  vehicles  Vehicle[]
+  bookings  Booking[] @relation("AssignedDriver")
+  trips     Trip[]
+  payouts   Payout[]
+  reviews   Review[]
+}
+
+model DriverDocument {
+  id         String         @id @default(uuid())
+  driverId   String
+  driver     Driver         @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  type       String         // DRIVING_LICENSE, RC, PERMIT, INSURANCE, PUC, POLICE_VERIFICATION, AADHAAR
+  number     String?
+  fileUrl    String?
+  status     DocumentStatus @default(PENDING)
+  expiresAt  DateTime?
+  verifiedAt DateTime?
+  verifiedBy String?
+  notes      String?
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  @@index([driverId, type])
+}
+
+model Vehicle {
+  id           String   @id @default(uuid())
+  vendorId     String?
+  vendor       Vendor?  @relation(fields: [vendorId], references: [id])
+  driverId     String?  // primary driver
+  driver       Driver?  @relation(fields: [driverId], references: [id])
+
+  categorySlug VehicleCategorySlug
+  make         String
+  model        String
+  year         Int
+  color        String
+  plateNumber  String   @unique
+  fuelType     FuelType
+  seats        Int
+  bags         Int
+  ac           Boolean  @default(true)
+  is4x4        Boolean  @default(false)
+  hasCarrier   Boolean  @default(false)
+  hasSnowChains Boolean @default(false)
+  isPetFriendly Boolean @default(false)
+
+  isActive     Boolean  @default(true)
+  isVerified   Boolean  @default(false)
+
+  permitNumber String?
+  permitExpiry DateTime?
+  insuranceExpiry DateTime?
+  pucExpiry    DateTime?
+
+  photoUrls    String[] @default([])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  bookings Booking[] @relation("AssignedVehicle")
+  trips    Trip[]
+}
+
+// =====================
+// PRICING
+// =====================
+
+model FareRule {
+  id              String   @id @default(uuid())
+  regionId        String
+  region          Region   @relation(fields: [regionId], references: [id])
+  routeId         String?  // null = applies to region/category default
+  route           Route?   @relation(fields: [routeId], references: [id])
+
+  vehicleCategory VehicleCategorySlug
+  bookingType     BookingType
+
+  baseFarePaise   Int @default(0)
+  perKmPaise      Int
+  minKm           Int @default(130)
+  minKmPerDay     Int @default(250)
+
+  driverAllowancePerNightPaise Int @default(30000)
+  driverAllowancePerDayPaise   Int @default(30000)
+  nightChargePaise             Int @default(25000)
+  nightStartHour               Int @default(22)
+  nightEndHour                 Int @default(5)
+  airportFeePaise              Int @default(15000)
+  platformFeePaise             Int @default(0)
+
+  gstRateBps          Int @default(500)   // 5%
+  hillMultiplierBps   Int @default(11000) // 1.10x
+
+  effectiveFrom DateTime @default(now())
+  effectiveTo   DateTime?
+  isActive      Boolean  @default(true)
+  version       String   @default("v1")
+  createdBy     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([regionId, vehicleCategory, bookingType, isActive])
+  @@index([routeId])
+}
+
+// =====================
+// BOOKINGS / TRIPS
+// =====================
+
+model Booking {
+  id            String        @id @default(uuid())
+  bookingNumber String        @unique
+  regionId      String
+  region        Region        @relation(fields: [regionId], references: [id])
+  routeId       String?
+  route         Route?        @relation(fields: [routeId], references: [id])
+
+  customerId    String?
+  customer      User?         @relation("CustomerBookings", fields: [customerId], references: [id])
+
+  bookingType   BookingType
+  status        BookingStatus @default(DRAFT)
+
+  // Guest details (also stored for registered users as snapshot)
+  guestName     String?
+  guestPhone    String?
+  guestEmail    String?
+
+  pickupLocationId String?
+  pickupLocation   Location? @relation("BookingPickup", fields: [pickupLocationId], references: [id])
+  dropLocationId   String?
+  dropLocation     Location? @relation("BookingDrop", fields: [dropLocationId], references: [id])
+
+  pickupAddress String?
+  dropAddress   String?
+  pickupLat     Float?
+  pickupLng     Float?
+  dropLat       Float?
+  dropLng       Float?
+
+  pickupAt      DateTime
+  returnAt      DateTime?
+
+  passengers    Int @default(1)
+  luggageBags   Int @default(0)
+
+  vehicleCategorySlug VehicleCategorySlug
+  assignedDriverId    String?
+  assignedDriver      Driver?  @relation("AssignedDriver", fields: [assignedDriverId], references: [id])
+  assignedVehicleId   String?
+  assignedVehicle     Vehicle? @relation("AssignedVehicle", fields: [assignedVehicleId], references: [id])
+
+  // Immutable fare snapshot (JSON) + denormalised total for queries
+  fareSnapshot       Json
+  totalPaise         Int
+  advancePaise       Int @default(0)
+  balancePaise       Int @default(0)
+  currency           String @default("INR")
+
+  paymentStatus         PaymentStatus         @default(PENDING)
+  paymentCollectionType PaymentCollectionType @default(PARTIAL_ADVANCE)
+
+  couponCode      String?
+  specialRequests String?
+  flightNumber    String?
+  trainNumber     String?
+
+  cancelledAt     DateTime?
+  cancelReason    String?
+  cancelledBy     String?
+
+  idempotencyKey  String?  @unique
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  stops        BookingStop[]
+  stateHistory BookingStateHistory[]
+  payments     Payment[]
+  trip         Trip?
+  reviews      Review[]
+  supportTickets SupportTicket[]
+
+  @@index([regionId, status, pickupAt])
+  @@index([customerId, createdAt])
+  @@index([assignedDriverId])
+  @@index([bookingNumber])
+}
+
+model BookingStop {
+  id          String   @id @default(uuid())
+  bookingId   String
+  booking     Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  sequence    Int
+  name        String
+  address     String?
+  lat         Float
+  lng         Float
+  waitMinutes Int      @default(0)
+
+  @@index([bookingId, sequence])
+}
+
+model BookingStateHistory {
+  id        String        @id @default(uuid())
+  bookingId String
+  booking   Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  from      BookingStatus
+  to        BookingStatus
+  action    String
+  actorType ActorType
+  actorId   String?
+  reason    String?
+  metadata  Json?
+  createdAt DateTime      @default(now())
+
+  @@index([bookingId, createdAt])
+}
+
+model Trip {
+  id          String   @id @default(uuid())
+  bookingId   String   @unique
+  booking     Booking  @relation(fields: [bookingId], references: [id])
+  driverId    String
+  driver      Driver   @relation(fields: [driverId], references: [id])
+  vehicleId   String
+  vehicle     Vehicle  @relation(fields: [vehicleId], references: [id])
+
+  startOtp    String?
+  endOtp      String?
+  startedAt   DateTime?
+  endedAt     DateTime?
+
+  startOdometerKm Int?
+  endOdometerKm   Int?
+  actualDistanceMeters Int?
+
+  status      String   @default("PENDING") // PENDING, ACTIVE, COMPLETED, CANCELLED
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  locationPings TripLocationPing[]
+}
+
+model TripLocationPing {
+  id        String   @id @default(uuid())
+  tripId    String
+  trip      Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  lat       Float
+  lng       Float
+  speedKph  Float?
+  heading   Float?
+  recordedAt DateTime @default(now())
+
+  @@index([tripId, recordedAt])
+}
+
+// =====================
+// PAYMENTS / WALLET
+// =====================
+
+model Payment {
+  id              String        @id @default(uuid())
+  bookingId       String
+  booking         Booking       @relation(fields: [bookingId], references: [id])
+  mode            PaymentMode
+  status          PaymentStatus @default(PENDING)
+  amountPaise     Int
+  currency        String        @default("INR")
+  provider        String?       // razorpay / cashfree
+  providerOrderId String?
+  providerPaymentId String?
+  providerSignature String?
+  idempotencyKey  String?       @unique
+  metadata        Json?
+  capturedAt      DateTime?
+  failedAt        DateTime?
+  failureReason   String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  refunds Refund[]
+
+  @@index([bookingId])
+  @@index([providerOrderId])
+}
+
+model Refund {
+  id              String   @id @default(uuid())
+  paymentId       String
+  payment         Payment  @relation(fields: [paymentId], references: [id])
+  amountPaise     Int
+  reason          String?
+  status          String   @default("PENDING") // PENDING, PROCESSED, FAILED
+  providerRefundId String?
+  processedAt     DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Wallet {
+  id          String   @id @default(uuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id])
+  balancePaise Int     @default(0)
+  currency    String   @default("INR")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  transactions WalletTransaction[]
+}
+
+model WalletTransaction {
+  id          String   @id @default(uuid())
+  walletId    String
+  wallet      Wallet   @relation(fields: [walletId], references: [id])
+  type        String   // CREDIT, DEBIT
+  amountPaise Int
+  reason      String
+  referenceId String?
+  createdAt   DateTime @default(now())
+}
+
+model Payout {
+  id          String   @id @default(uuid())
+  driverId    String
+  driver      Driver   @relation(fields: [driverId], references: [id])
+  amountPaise Int
+  status      String   @default("PENDING") // PENDING, PROCESSING, PAID, FAILED
+  periodStart DateTime
+  periodEnd   DateTime
+  providerPayoutId String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// =====================
+// REVIEWS / COUPONS / SUPPORT
+// =====================
+
+model Review {
+  id         String   @id @default(uuid())
+  bookingId  String
+  booking    Booking  @relation(fields: [bookingId], references: [id])
+  customerId String
+  customer   User     @relation(fields: [customerId], references: [id])
+  driverId   String?
+  driver     Driver?  @relation(fields: [driverId], references: [id])
+  rating     Int      // 1-5
+  comment    String?
+  tags       String[] @default([])
+  isPublished Boolean @default(true)
+  createdAt  DateTime @default(now())
+
+  @@unique([bookingId, customerId])
+}
+
+model Coupon {
+  id             String   @id @default(uuid())
+  code           String   @unique
+  type           String   // FLAT, PERCENT
+  value          Int      // paise or bps
+  maxDiscountPaise Int?
+  minBookingTotalPaise Int @default(0)
+  validFrom      DateTime
+  validUntil     DateTime
+  usageLimit     Int?
+  usedCount      Int      @default(0)
+  isActive       Boolean  @default(true)
+  regionId       String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model RoadAlert {
+  id          String   @id @default(uuid())
+  regionId    String?
+  title       String
+  routeLabel  String
+  severity    String   // INFO, WARNING, CRITICAL, CLEAR
+  status      String   // OPEN, RESOLVED
+  message     String
+  source      String?  // OPS, WEATHER_API, DRIVER
+  startsAt    DateTime @default(now())
+  endsAt      DateTime?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model SupportTicket {
+  id         String       @id @default(uuid())
+  bookingId  String?
+  booking    Booking?     @relation(fields: [bookingId], references: [id])
+  userId     String?
+  category   String
+  subject    String
+  description String?
+  status     TicketStatus @default(OPEN)
+  priority   String       @default("MEDIUM")
+  assignedTo String?
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+}
+
+model Notification {
+  id         String              @id @default(uuid())
+  userId     String?
+  bookingId  String?
+  channel    NotificationChannel
+  template   String
+  recipient  String              // phone/email/token
+  payload    Json?
+  status     NotificationStatus  @default(QUEUED)
+  providerId String?
+  error      String?
+  sentAt     DateTime?
+  createdAt  DateTime            @default(now())
+
+  @@index([bookingId])
+  @@index([status, createdAt])
+}
+
+model AuditLog {
+  id         String    @id @default(uuid())
+  actorId    String?
+  actor      User?     @relation("AuditActor", fields: [actorId], references: [id])
+  actorType  ActorType
+  action     String    // e.g. "booking.cancel", "fare.update", "role.assign"
+  entityType String
+  entityId   String
+  regionId   String?
+  before     Json?
+  after      Json?
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime  @default(now())
+
+  @@index([entityType, entityId])
+  @@index([actorId, createdAt])
+  @@index([createdAt])
+}
+
+model SavedAddress {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label     String   // Home, Work, etc.
+  address   String
+  lat       Float?
+  lng       Float?
+  placeId   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
