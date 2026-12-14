@@ -1,0 +1,10 @@
+{
+  "name": "GiriCab — Hill rides, done right",
+  "short_name": "GiriCab",
+  "description": "Himachal ↔ Chandigarh taxi booking with live tracking and Offline Trip Pass",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FCFAF7",
+  "theme_color": "#1F5C45",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

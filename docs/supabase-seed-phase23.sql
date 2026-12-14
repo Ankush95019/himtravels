@@ -1,0 +1,11 @@
+-- GiriCab Phase 2/3 Supabase seed additions (applied 2026-12-14 to project tambuiokohfiemaoefxl)
+-- Idempotent NOT EXISTS inserts (City.slug / Coupon.code have no unique constraints in the Prisma schema).
+-- Region: himachal-chandigarh (17c22645-69ac-4c37-800a-07a70b1a1f8e)
+-- Cities added: Jibhi, Kaza (Spiti), Narkanda, Chail
+-- Routes added: chandigarh-to-jibhi (245km), chandigarh-to-kaza-spiti (420km, seasonal note),
+--               chandigarh-to-kasol (290km), shimla-to-manali (245km), manali-to-dharamshala (215km)
+-- Coupons added: STUDENT10 (10% up to Rs150), FESTIVE15 (15% up to Rs300), CARE200 (flat Rs200)
+-- Road alerts added: Jalori Pass snow (SNOW/HIGH), Rohtang permit and weather (CAUTION/HIGH)
+-- Full statements were executed via the Supabase connector; re-run pattern:
+--   INSERT INTO "City"(...) SELECT ... WHERE NOT EXISTS(SELECT 1 FROM "City" WHERE slug='jibhi');
+-- Counts after seed: City=24, Route=18, Coupon=4, RoadAlert=5 (plus prior FareRule=20, Driver=3, Vehicle=2, Role=8)

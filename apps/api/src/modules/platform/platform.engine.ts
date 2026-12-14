@@ -1,0 +1,115 @@
+/**
+ * Platform engine — pure business logic for Phase 2/3 differentiators.
+ * All money integer paise. Deterministic, unit-tested, DB-free so the
+ * same functions can be reused by web/admin/mobile behind the API.
+ */
+
+export interface CancellationInput {
+  paidPaise: number;
+  pickupAt: string; // ISO
+  now?: string; // ISO, defaults to Date.now()
+  cancelledBy?: 'CUSTOMER' | 'DRIVER' | 'ADMIN' | 'WEATHER';
+}
+
+export interface CancellationResult {
+  hoursBeforePickup: number;
+  refundPaise: number;
+  feePaise: number;
+  refundPct: number;
+  tier: 'FREE_24H_PLUS' | 'REFUND_75' | 'REFUND_50' | 'NO_REFUND' | 'FULL_DRIVER_OR_WEATHER';
+  walletCreditPaise: number;
+  freeReschedule: boolean;
+  note: string;
+}
+
+/** Cancellation/refund timeline (spec §5.6 + ASSUMPTIONS.md placeholder policy). */
+export function computeCancellationRefund(i: CancellationInput): CancellationResult {
+  const now = i.now ? new Date(i.now).getTime() : Date.now();
+  const pickup = new Date(i.pickupAt).getTime();
+  const hours = Math.max(0, (pickup - now) / 3_600_000);
+  const paid = Math.max(0, Math.floor(i.paidPaise));
+
+  if (i.cancelledBy === 'DRIVER') {
+    return { hoursBeforePickup: round2(hours), refundPaise: paid, feePaise: 0, refundPct: 100, tier: 'FULL_DRIVER_OR_WEATHER', walletCreditPaise: 20000, freeReschedule: true, note: 'Driver cancelled: full refund + ₹200 wallet credit. Backup-driver flow triggered.' };
+  }
+  if (i.cancelledBy === 'WEATHER') {
+    return { hoursBeforePickup: round2(hours), refundPaise: paid, feePaise: 0, refundPct: 100, tier: 'FULL_DRIVER_OR_WEATHER', walletCreditPaise: 0, freeReschedule: true, note: 'Official road closure: free reschedule or full refund.' };
+  }
+  if (hours > 24) return { hoursBeforePickup: round2(hours), refundPaise: paid, feePaise: 0, refundPct: 100, tier: 'FREE_24H_PLUS', walletCreditPaise: 0, freeReschedule: true, note: 'Cancelled more than 24h before pickup — free cancellation.' };
+  if (hours >= 12) { const r = Math.round(paid * 0.75); return { hoursBeforePickup: round2(hours), refundPaise: r, feePaise: paid - r, refundPct: 75, tier: 'REFUND_75', walletCreditPaise: 0, freeReschedule: false, note: '12–24h window: 75% refund.' }; }
+  if (hours >= 4) { const r = Math.round(paid * 0.5); return { hoursBeforePickup: round2(hours), refundPaise: r, feePaise: paid - r, refundPct: 50, tier: 'REFUND_50', walletCreditPaise: 0, freeReschedule: false, note: '4–12h window: 50% refund.' }; }
+  return { hoursBeforePickup: round2(hours), refundPaise: 0, feePaise: paid, refundPct: 0, tier: 'NO_REFUND', walletCreditPaise: 0, freeReschedule: false, note: 'Less than 4h before pickup: no refund (no-show policy).' };
+}
+
+export interface DispatchDriverInput {
+  id: string; name: string; rating: number; hillCertified: boolean;
+  vehicleCategorySlug: string; status: string; returningTo?: string; // e.g. 'CHANDIGARH'
+  distanceKm?: number;
+}
+export interface DispatchScore { driverId: string; name: string; score: number; breakdown: Record<string, number>; reasons: string[] }
+
+/** Smart auto-assignment scoring (Phase 2): rating, hill-certified, category match, return-leg match, proximity. */
+export function scoreDriversForDispatch(drivers: DispatchDriverInput[], opts: { vehicleCategorySlug?: string; destinationCity?: string; hillRoute?: boolean }): DispatchScore[] {
+  const scored = drivers.map((d) => {
+    const breakdown: Record<string, number> = {};
+    const reasons: string[] = [];
+    breakdown.rating = Math.round((Math.min(5, Math.max(0, d.rating)) / 5) * 40);
+    if (d.rating >= 4.7) reasons.push(`Top-rated ${d.rating.toFixed(1)}`);
+    breakdown.hillCertified = d.hillCertified ? 25 : 0;
+    if (d.hillCertified) reasons.push('Hill-certified driver');
+    if (opts.hillRoute && !d.hillCertified) reasons.push('Not hill-certified for a hill route');
+    breakdown.categoryMatch = opts.vehicleCategorySlug ? (d.vehicleCategorySlug === opts.vehicleCategorySlug ? 15 : 0) : 10;
+    if (opts.vehicleCategorySlug && d.vehicleCategorySlug === opts.vehicleCategorySlug) reasons.push('Exact vehicle category');
+    breakdown.availability = d.status === 'AVAILABLE' ? 10 : d.status === 'ON_TRIP' ? 0 : 2;
+    breakdown.returnLegMatch = opts.destinationCity && d.returningTo && d.returningTo.toUpperCase() === opts.destinationCity.toUpperCase() ? 15 : 0;
+    if (breakdown.returnLegMatch) reasons.push(`Already returning toward ${opts.destinationCity} — empty-leg saving`);
+    let proximity = 0;
+    if (typeof d.distanceKm === 'number') { proximity = d.distanceKm <= 5 ? 10 : d.distanceKm <= 15 ? 7 : d.distanceKm <= 30 ? 4 : 1; }
+    breakdown.proximity = proximity;
+    // Normalise: components above sum to <=115; cap at 100.
+    const score = Math.min(100, Object.values(breakdown).reduce((a, b) => a + b, 0));
+    return { driverId: d.id, name: d.name, score, breakdown, reasons };
+  });
+  return scored.sort((a, b) => b.score - a.score);
+}
+
+export function emptyLegPricing(normalPaise: number, discountPct = 30): { normalPaise: number; dealPaise: number; discountPaise: number; discountPct: number } {
+  const pct = Math.min(60, Math.max(0, discountPct));
+  const deal = Math.round(normalPaise * (1 - pct / 100));
+  return { normalPaise, dealPaise: deal, discountPaise: normalPaise - deal, discountPct: pct };
+}
+
+/** Seat-sharing per-seat price: ~1/3 of a full car, min ₹299/seat. */
+export function seatSharingPerSeatPaise(fullCarPaise: number): number {
+  return Math.max(29900, Math.round(fullCarPaise / 3));
+}
+
+/** Deterministic 6-digit trip OTPs (start/end) derived from booking id. Same result on every server restart. */
+export function tripOtpForBooking(bookingId: string, kind: 'START' | 'END'): string {
+  const s = `${bookingId}:${kind}:giricab-trip-otp`;
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return String(100000 + (Math.abs(h) % 900000));
+}
+
+export function canReviewBooking(status: string): boolean {
+  return status === 'COMPLETED';
+}
+
+export interface CompareInput { distanceMeters: number; durationSeconds: number; cabPaise: number; passengers?: number }
+export interface CompareOption { mode: 'CAB' | 'VOLVO_BUS' | 'SELF_DRIVE'; label: string; costPaise: number; costForPassengersPaise: number; durationSeconds: number; note: string }
+
+/** Honest cab-vs-bus-vs-self-drive comparison (spec §5.20). Constants are admin-tunable placeholders. */
+export function compareRideOptions(i: CompareInput): CompareOption[] {
+  const pax = Math.max(1, Math.floor(i.passengers || 2));
+  const km = i.distanceMeters / 1000;
+  const volvoPerSeat = Math.max(24900, Math.round(km * 750)); // ~₹7.50/km/seat HRTC/HPRTC class
+  const selfDrivePerKm = 2100; // ₹21/km all-in (rental + fuel avg, placeholder)
+  return [
+    { mode: 'CAB', label: 'GiriCab private cab', costPaise: i.cabPaise, costForPassengersPaise: i.cabPaise, durationSeconds: i.durationSeconds, note: 'Door-to-door, stops anywhere, hill-certified driver' },
+    { mode: 'VOLVO_BUS', label: 'Volvo / HRTC bus', costPaise: volvoPerSeat, costForPassengersPaise: volvoPerSeat * pax, durationSeconds: Math.round(i.durationSeconds * 1.35), note: 'Cheapest per person; fixed departures, bus-stand to bus-stand' },
+    { mode: 'SELF_DRIVE', label: 'Self-drive rental', costPaise: Math.round(km * selfDrivePerKm) + 50000, costForPassengersPaise: Math.round(km * selfDrivePerKm) + 50000, durationSeconds: Math.round(i.durationSeconds * 1.1), note: 'Drive yourself; add fuel, permits & hill-stress. Not advised first time in snow' },
+  ];
+}
+
+function round2(n: number) { return Math.round(n * 100) / 100; }

@@ -1,6 +1,6 @@
 # GiriCab – Deploy / Go-Live Runbook (Phase 1)
 
-## Current status (2026-12-12)
+## Current status (2026-12-14) — Phases 2-3 shipped; see docs/PHASE_REPORT.md
 - **Web (Next.js)**: `apps/web` builds cleanly. Vercel project `giricab-web` (`prj_H5R0isHRGWb67RqTOa7zaZdyUxAb`, team `team_CfOK4czuV4pczaZ3MsRiJPUI`) is linked to GitHub `Ankush95019/himtravels` (branch `main`, root `apps/web`, `sourceFilesOutsideRootDirectory=true`). **No deployments yet.**
 - **API (NestJS)**: `apps/api` runs (`/v1`). Dual-mode: uses Postgres via Prisma when `DATABASE_URL` is set; falls back to in-memory (no persistence) when not.
 - **Blockers to production**: no `DATABASE_URL` wired, no real MSG91/Razorpay keys, no deployed API URL set as `API_PROXY_TARGET` on Vercel, workspace not pushed to the linked GitHub repo.

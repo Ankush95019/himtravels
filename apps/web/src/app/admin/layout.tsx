@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { LayoutDashboard, CalendarCheck, Car, Route, IndianRupee, Shield, ArrowLeft, LogOut, Mountain, Sparkles } from 'lucide-react';
+import { LayoutDashboard, CalendarCheck, Car, Route, IndianRupee, Shield, ArrowLeft, LogOut, Mountain, Sparkles, Radar, CloudSnow, TicketPercent, Star, LifeBuoy, Wallet, ScrollText } from 'lucide-react';
 import { getAdminSession, clearAdminSession, type AdminSession } from '@/lib/admin-auth';
 
 const nav = [
@@ -12,6 +12,13 @@ const nav = [
   { href: '/admin/drivers', label: 'Drivers & Vehicles', icon: Car },
   { href: '/admin/routes', label: 'Routes', icon: Route },
   { href: '/admin/fare-rules', label: 'Fare rules', icon: IndianRupee },
+  { href: '/admin/dispatch', label: 'Dispatch AI', icon: Radar },
+  { href: '/admin/road-alerts', label: 'Road alerts', icon: CloudSnow },
+  { href: '/admin/coupons', label: 'Coupons', icon: TicketPercent },
+  { href: '/admin/reviews', label: 'Reviews', icon: Star },
+  { href: '/admin/tickets', label: 'Tickets', icon: LifeBuoy },
+  { href: '/admin/payouts', label: 'Payouts', icon: Wallet },
+  { href: '/admin/audit', label: 'Audit log', icon: ScrollText },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {

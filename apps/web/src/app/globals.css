@@ -3,6 +3,8 @@
 @tailwind utilities;
 
 :root {
+  --font-sans: "Plus Jakarta Sans", "Noto Sans Devanagari", "Noto Sans Gurmukhi", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
   --bg: #FCFAF7;
   --fg: #182724;
   --muted: #5F716B;
@@ -13,6 +15,17 @@
   --card: #FFFFFF;
   --border: #E8E3DA;
   --ring: #1E6A50;
+}
+
+.dark {
+  --bg: #0E1714;
+  --fg: #EAF2EE;
+  --muted: #9DB3AA;
+  --brand: #3FA37C;
+  --brand-dark: #2B7A5C;
+  --card: #16211D;
+  --border: #26332E;
+  color-scheme: dark;
 }
 
 html {
@@ -167,4 +180,14 @@ body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Dark mode: variable-driven surfaces (cards/inputs use CSS vars in dark)
+   plus explicit overrides for legacy hard-coded light surfaces. */
+.dark body { background: var(--bg); color: var(--fg); }
+.dark .card, .dark .card-glass { background: var(--card); border-color: var(--border); color: var(--fg); }
+.dark .input-field { background: #1B2823; border-color: var(--border); color: var(--fg); }
+.dark .input-field::placeholder { color: #7E938A; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }

@@ -1,0 +1,11 @@
+{
+  "expo": {
+    "name": "GiriCab ",
+    "slug": "giricab-mobile",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "giricab",
+    "platforms": ["android", "ios", "web"],
+    "extra": { "apiUrl": "EXPO_PUBLIC_API_URL (set in eas/env — same /v1 API as web)" }
+  }
+}

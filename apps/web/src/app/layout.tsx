@@ -1,20 +1,13 @@
 import type { Metadata } from 'next';
-import { Plus_Jakarta_Sans, Fraunces } from 'next/font/google';
 import './globals.css';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
+import { LanguageProvider } from '@/lib/i18n';
 
-const sans = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  variable: '--font-sans',
-  display: 'swap',
-});
-
-const display = Fraunces({
-  subsets: ['latin'],
-  variable: '--font-display',
-  display: 'swap',
-});
+// Fonts: system stacks defined in globals.css (--font-sans / --font-display).
+// This avoids a hard build-time/runtime dependency on Google Fonts, keeps
+// first paint fast on 4G in the hills, and works fully offline (PWA).
+// If Plus Jakarta Sans / Fraunces are installed locally they are preferred automatically.
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://giricab.in'),
@@ -43,15 +36,19 @@ export const metadata: Metadata = {
   other: {
     'theme-color': '#1F5C45',
   },
+  manifest: '/manifest.webmanifest',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${sans.variable} ${display.variable}`}>
+    <html lang="en" suppressHydrationWarning>
       <body className="min-h-screen bg-sand-50 text-ink-900 antialiased">
-        <Header />
-        <main className="min-h-[calc(100vh-80px)]">{children}</main>
-        <Footer />
+        <script dangerouslySetInnerHTML={{ __html: `if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))}` }} />
+        <LanguageProvider>
+          <Header />
+          <main className="min-h-[calc(100vh-80px)]">{children}</main>
+          <Footer />
+        </LanguageProvider>
       </body>
     </html>
   );
