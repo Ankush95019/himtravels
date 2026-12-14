@@ -28,7 +28,7 @@ export interface TravellerDetails {
 export interface BookingRecord {
   id: string;
   bookingNumber: string;
-  status: 'CONFIRMED' | 'CANCELLED_BY_CUSTOMER' | 'COMPLETED';
+  status: 'CONFIRMED' | 'CANCELLED_BY_CUSTOMER' | 'COMPLETED' | 'DRIVER_ASSIGNED' | 'IN_TRIP' | string;
   createdAt: string;
   search: SearchState;
   from: Location;
@@ -54,6 +54,7 @@ interface AppState {
   setTraveller: (patch: Partial<TravellerDetails>) => void;
   addBooking: (booking: BookingRecord) => void;
   cancelBooking: (id: string) => void;
+  updateBookingStatus: (id: string, status: string) => void;
   clearBookingFlow: () => void;
 }
 
@@ -111,6 +112,7 @@ export const useAppStore = create<AppState>()(
           bookings: s.bookings.map((b) => (b.id === id ? { ...b, status: 'CANCELLED_BY_CUSTOMER' as const } : b)),
         })),
       clearBookingFlow: () => set({ selectedVehicleSlug: null, selectedFare: null, addOns: [] }),
+      updateBookingStatus: (id, status) => set((s) => ({ bookings: s.bookings.map((b) => (b.id === id ? { ...b, status } : b)) })),
     }),
     { name: 'giricab-demo', partialize: (s) => ({ bookings: s.bookings, traveller: { name: s.traveller.name, phone: s.traveller.phone, email: s.traveller.email } }) }
   )

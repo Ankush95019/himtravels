@@ -2,18 +2,27 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { Menu, X, Phone, MapPin, ChevronRight } from 'lucide-react';
+import { Menu, X, Phone, MapPin, ChevronRight, Moon, Sun, Globe } from 'lucide-react';
+import { useLang, type Lang } from '@/lib/i18n';
+import { useEffect } from 'react';
 import { cn } from '@/lib/utils';
 
 const navLinks = [
-  { href: '/routes', label: 'Popular routes' },
-  { href: '/#how-it-works', label: 'How it works' },
-  { href: '/#why-giricab', label: 'Why GiriCab' },
-  { href: '/my-bookings', label: 'My bookings' },
+  { href: '/routes', key: 'routes' },
+  { href: '/empty-leg-deals', key: 'deals' },
+  { href: '/road-status', key: 'road' },
+  { href: '/seat-sharing', key: 'seats' },
+  { href: '/care-ride', key: 'care' },
+  { href: '/my-bookings', key: 'bookings' },
+  { href: '/support', key: 'support' },
 ];
 
 export function Header() {
   const [open, setOpen] = useState(false);
+  const { lang, setLang, t } = useLang();
+  const [dark, setDark] = useState(false);
+  useEffect(() => { const v = localStorage.getItem('giricab_theme') === 'dark'; setDark(v); document.documentElement.classList.toggle('dark', v); }, []);
+  const toggleDark = () => { const v = !dark; setDark(v); document.documentElement.classList.toggle('dark', v); try { localStorage.setItem('giricab_theme', v ? 'dark' : 'light'); } catch {} };
 
   return (
     <header className="sticky top-0 z-50 border-b border-[#E8E3DA]/80 bg-[#FCFAF7]/90 backdrop-blur-xl">
@@ -40,12 +49,18 @@ export function Header() {
               href={link.href}
               className="rounded-lg px-3.5 py-2 text-sm font-medium text-[#4D5F59] transition-colors hover:bg-brand-50 hover:text-brand-700"
             >
-              {link.label}
+              {t(link.key)}
             </Link>
           ))}
         </nav>
 
         <div className="hidden items-center gap-3 lg:flex">
+          <label className="sr-only" htmlFor="lang-select">Language</label>
+          <Globe className="h-4 w-4 text-[#6B7C76]" aria-hidden />
+          <select id="lang-select" aria-label="Language" value={lang} onChange={(e) => setLang(e.target.value as Lang)} className="rounded-lg border border-[#E8E3DA] bg-white px-2 py-1.5 text-sm">
+            <option value="en">EN</option><option value="hi">हिंदी</option><option value="pa">ਪੰਜਾਬੀ</option>
+          </select>
+          <button type="button" onClick={toggleDark} aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E8E3DA] bg-white text-[#4D5F59] hover:text-brand-700">{dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}</button>
           <a
             href="tel:+919800000000"
             className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-medium text-[#4D5F59] transition-colors hover:text-brand-700"
@@ -55,7 +70,7 @@ export function Header() {
           </a>
           <Link href="/search" className="btn-primary">
             <MapPin className="h-4 w-4" />
-            Book a cab
+            {t('book')}
           </Link>
         </div>
 
@@ -85,7 +100,7 @@ export function Header() {
               onClick={() => setOpen(false)}
               className="flex items-center justify-between rounded-lg px-3 py-3 text-sm font-medium text-[#3E4F4A] hover:bg-brand-50 hover:text-brand-700"
             >
-              {link.label}
+              {t(link.key)}
               <ChevronRight className="h-4 w-4 text-[#A0ACA8]" />
             </Link>
           ))}

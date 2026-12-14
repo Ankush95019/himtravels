@@ -4,6 +4,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { HealthController } from './health.controller';
 import { PricingModule } from './modules/pricing/pricing.module';
 import { BookingsModule } from './modules/bookings/bookings.module';
+import { PlatformModule } from './modules/platform/platform.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -21,6 +22,7 @@ import { AuditModule } from './common/audit.module';
     AuthModule,
     PaymentsModule,
     BookingsModule,
+    PlatformModule,
   ],
   controllers: [HealthController],
   providers: [

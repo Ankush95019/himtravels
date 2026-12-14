@@ -6,7 +6,7 @@ This repository is a Turborepo monorepo containing the customer web app, admin p
 
 ---
 
-## Status: Phase 0 + Phase 1 Foundation (MVP)
+## Status: Phases 0–3 implemented (web + API + driver PWA); Phase 4/5 partial; Phase 6 Expo scaffolds — see `docs/PHASE_REPORT.md`
 
 This delivery implements the **Phase 0 foundation** and a **Phase 1 MVP vertical slice**:
 

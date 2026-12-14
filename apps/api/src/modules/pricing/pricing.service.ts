@@ -50,6 +50,12 @@ const ROUTES: RoutePricingInput[] = [
   { id: 'r-airport-shimla', distanceMeters: 120000, estimatedDurationSeconds: 15000, isHillRoute: true, tollPaise: 15000, stateTaxPaise: 0, parkingPaise: 15000 },
   { id: 'r-airport-manali', distanceMeters: 315000, estimatedDurationSeconds: 33000, isHillRoute: true, tollPaise: 45000, stateTaxPaise: 0, parkingPaise: 15000 },
   { id: 'r-chd-airport-drop', distanceMeters: 15000, estimatedDurationSeconds: 1800, isHillRoute: false, tollPaise: 0, stateTaxPaise: 0, parkingPaise: 0 },
+  { id: 'r-chd-narkanda', distanceMeters: 168000, estimatedDurationSeconds: 19800, isHillRoute: true, tollPaise: 18000, stateTaxPaise: 0, parkingPaise: 0 },
+  { id: 'r-chd-jibhi', distanceMeters: 245000, estimatedDurationSeconds: 27000, isHillRoute: true, tollPaise: 30000, stateTaxPaise: 0, parkingPaise: 0 },
+  { id: 'r-chd-kaza', distanceMeters: 420000, estimatedDurationSeconds: 39600, isHillRoute: true, tollPaise: 45000, stateTaxPaise: 5000, parkingPaise: 0 },
+  { id: 'r-chd-kasol', distanceMeters: 290000, estimatedDurationSeconds: 28800, isHillRoute: true, tollPaise: 40000, stateTaxPaise: 0, parkingPaise: 0 },
+  { id: 'r-shimla-manali', distanceMeters: 245000, estimatedDurationSeconds: 27000, isHillRoute: true, tollPaise: 35000, stateTaxPaise: 0, parkingPaise: 0 },
+  { id: 'r-manali-dharamshala', distanceMeters: 215000, estimatedDurationSeconds: 21600, isHillRoute: true, tollPaise: 30000, stateTaxPaise: 0, parkingPaise: 0 },
 ];
 
 const ADD_ONS: Record<string, AddOnInput> = {
@@ -58,6 +64,8 @@ const ADD_ONS: Record<string, AddOnInput> = {
   CHILD_SEAT: { code: 'CHILD_SEAT', label: 'Child seat', pricePaise: 15000, perDay: true },
   SNOW_CHAINS: { code: 'SNOW_CHAINS', label: 'Snow chains', pricePaise: 50000 },
   COMFORT_KIT: { code: 'COMFORT_KIT', label: 'Comfort kit', pricePaise: 9900 },
+  WHEELCHAIR_FRIENDLY: { code: 'WHEELCHAIR_FRIENDLY', label: 'Wheelchair-friendly vehicle + attendant seat', pricePaise: 25000 },
+  WAIT_AT_HOSPITAL: { code: 'WAIT_AT_HOSPITAL', label: 'Wait-at-hospital package (up to 4 hrs)', pricePaise: 49900 },
 };
 
 const COUPONS: Record<string, CouponInput> = {

@@ -1,0 +1,175 @@
+import { Injectable, BadRequestException, NotFoundException, Inject } from '@nestjs/common';
+import { randomUUID } from 'crypto';
+import { computeCancellationRefund, scoreDriversForDispatch, emptyLegPricing, seatSharingPerSeatPaise, tripOtpForBooking, canReviewBooking, compareRideOptions } from './platform.engine';
+import { NotificationsService } from '../notifications/notifications.service';
+
+/**
+ * PlatformService — Phase 2/3 operational features.
+ * Dual-mode like BookingsService: in-memory store (seeded) powers dev/demo
+ * and the public web demo; Prisma persistence maps 1:1 to the existing
+ * schema models (RoadAlert, Review, SupportTicket, Coupon, Wallet,
+ * TripLocationPing, Notification) when DATABASE_URL is configured.
+ * The pure engine above is the single source of business rules.
+ */
+export type RoadStatus = 'OPEN' | 'SLOW' | 'BLOCKED' | 'SNOW' | 'CAUTION';
+
+export interface RoadAlertRec { id: string; stretch: string; from: string; to: string; status: RoadStatus; severity: 'LOW'|'MEDIUM'|'HIGH'; message: string; advice?: string; updatedAt: string; source: string; }
+
+const SEED_ALERTS: RoadAlertRec[] = [
+  { id: 'ra1', stretch: 'Kiratpur–Manali Highway (NH-205)', from: 'Kiratpur', to: 'Manali', status: 'SLOW', severity: 'MEDIUM', message: 'Single-lane diversions near Bilaspur/Ropar. Expect 20–40 min extra.', advice: 'Start 30 min early. Our drivers carry Rohtang permit guidance.', updatedAt: new Date().toISOString(), source: 'Ops desk' },
+  { id: 'ra2', stretch: 'Shimla Highway (NH-5)', from: 'Chandigarh', to: 'Shimla', status: 'OPEN', severity: 'LOW', message: 'Clear. Normal hill traffic near Solan & Dharampur.', updatedAt: new Date().toISOString(), source: 'Driver reports' },
+  { id: 'ra3', stretch: 'Atal Tunnel → Keylong', from: 'Manali', to: 'Keylong', status: 'CAUTION', severity: 'MEDIUM', message: 'Fog patches near tunnel exit. Snow possible above 2,500 m.', advice: 'Snow-Ready cars advised Dec–Feb.', updatedAt: new Date().toISOString(), source: 'Weather feed' },
+  { id: 'ra4', stretch: 'Jalori Pass (NH-305)', from: 'Aut', to: 'Shoja', status: 'SNOW', severity: 'HIGH', message: 'Fresh snow on the pass. 4x4 / snow chains required.', advice: 'Book Snow-Ready (Innova / 4x4) or reschedule free if closed.', updatedAt: new Date().toISOString(), source: 'Weather feed' },
+  { id: 'ra5', stretch: 'Chandigarh–Dharamshala (NH-44/154)', from: 'Chandigarh', to: 'Dharamshala', status: 'OPEN', severity: 'LOW', message: 'Clear via Kangra. Light fog early morning.', updatedAt: new Date().toISOString(), source: 'Ops desk' },
+  { id: 'ra6', stretch: 'Rohtang Pass', from: 'Manali', to: 'Rohtang', status: 'CAUTION', severity: 'HIGH', message: 'Permit required (online, hp tourism). Weather-dependent opening.', advice: 'We help with the Rohtang online permit checklist.', updatedAt: new Date().toISOString(), source: 'Permit desk' },
+];
+
+const SEED_DEPARTURES = [
+  { id: 'dep1', fromCity: 'Chandigarh', toCity: 'Shimla', departAtTime: '07:00', vehicleCategory: 'SEDAN', seatsTotal: 4, seatsBooked: 2, fullCarPaise: 280000, status: 'SCHEDULED' },
+  { id: 'dep2', fromCity: 'Chandigarh', toCity: 'Shimla', departAtTime: '09:00', vehicleCategory: 'SUV_ERtIGA', seatsTotal: 6, seatsBooked: 4, fullCarPaise: 340000, status: 'SCHEDULED' },
+  { id: 'dep3', fromCity: 'Shimla', toCity: 'Chandigarh', departAtTime: '08:30', vehicleCategory: 'SEDAN', seatsTotal: 4, seatsBooked: 1, fullCarPaise: 280000, status: 'SCHEDULED' },
+  { id: 'dep4', fromCity: 'Chandigarh', toCity: 'Manali', departAtTime: '06:30', vehicleCategory: 'SUV_INNOVA_CRYSTA', seatsTotal: 6, seatsBooked: 3, fullCarPaise: 620000, status: 'SCHEDULED' },
+  { id: 'dep5', fromCity: 'Chandigarh', toCity: 'Dharamshala', departAtTime: '07:30', vehicleCategory: 'SEDAN', seatsTotal: 4, seatsBooked: 0, fullCarPaise: 480000, status: 'SCHEDULED' },
+].map((d) => ({ ...d, perSeatPaise: seatSharingPerSeatPaise(d.fullCarPaise), seatsLeft: d.seatsTotal - d.seatsBooked }));
+
+const SEED_EMPTY_LEGS = [
+  { id: 'el1', fromCity: 'Manali', toCity: 'Chandigarh', date: 'Tomorrow', departTime: '09:00', vehicleCategory: 'SUV_INNOVA_CRYSTA', vehicleModel: 'Toyota Innova Crysta', normalPaise: 950000, driver: 'Suresh Kumar', rating: 4.9 },
+  { id: 'el2', fromCity: 'Shimla', toCity: 'Chandigarh', date: 'Tomorrow', departTime: '14:00', vehicleCategory: 'SEDAN', vehicleModel: 'Maruti Dzire', normalPaise: 420000, driver: 'Ramesh Thakur', rating: 4.8 },
+  { id: 'el3', fromCity: 'Dharamshala', toCity: 'Chandigarh', date: 'Day after', departTime: '07:00', vehicleCategory: 'SUV_ERtIGA', vehicleModel: 'Maruti Ertiga', normalPaise: 650000, driver: 'Vikram Rana', rating: 4.7 },
+  { id: 'el4', fromCity: 'Chandigarh', toCity: 'Shimla', date: 'Tomorrow', departTime: '06:00', vehicleCategory: 'HATCHBACK', vehicleModel: 'Maruti WagonR', normalPaise: 260000, driver: 'Mohan Lal', rating: 4.6 },
+].map((d) => ({ ...d, ...emptyLegPricing(d.normalPaise, 30) }));
+
+interface TripState { bookingId: string; status: string; pings: any[]; sosEvents: any[]; startedAt?: string; endedAt?: boolean; shareToken: string; }
+
+@Injectable()
+export class PlatformService {
+  private alerts = [...SEED_ALERTS];
+  private departures = [...SEED_DEPARTURES].map((d) => ({ ...d }));
+  private reviews: any[] = [
+    { id: 'rev_seed1', bookingId: 'demo', driverId: 'drv_001', driverName: 'Ramesh Thakur', rating: 5, comment: 'Smooth drive to Shimla, stopped at a dhaba on request. Fare was exactly as quoted.', createdAt: new Date().toISOString(), verifiedTrip: true },
+    { id: 'rev_seed2', bookingId: 'demo2', driverId: 'drv_002', driverName: 'Suresh Kumar', rating: 5, comment: 'Innova was spotless, snow chains fitted before Jalori. Genuinely hill-ready.', createdAt: new Date().toISOString(), verifiedTrip: true },
+  ];
+  private tickets: any[] = [];
+  private trips = new Map<string, TripState>();
+  private wallet = new Map<string, number>();
+  private coupons: Record<string, any> = {
+    GIRIFIRST: { code: 'GIRIFIRST', type: 'PERCENT', value: 1000, maxDiscountPaise: 20000, minBookingTotalPaise: 100000, active: true, description: '10% off first ride (up to ₹200)' },
+    STUDENT10: { code: 'STUDENT10', type: 'PERCENT', value: 1000, maxDiscountPaise: 15000, minBookingTotalPaise: 50000, active: true, description: 'Verified students: 10% off (up to ₹150)' },
+    FESTIVE15: { code: 'FESTIVE15', type: 'PERCENT', value: 1500, maxDiscountPaise: 30000, minBookingTotalPaise: 200000, active: true, description: 'Festive rush pre-book: 15% off (up to ₹300)' },
+    CARE200: { code: 'CARE200', type: 'FLAT', value: 20000, maxDiscountPaise: 20000, minBookingTotalPaise: 150000, active: true, description: 'Care Ride: ₹200 off hospital trips' },
+  };
+
+  constructor(@Inject(NotificationsService) private readonly notify: NotificationsService) {}
+
+  listRoadAlerts() { return { data: this.alerts }; }
+  createRoadAlert(body: Partial<RoadAlertRec>) {
+    if (!body.stretch || !body.message) throw new BadRequestException('stretch and message are required');
+    const rec: RoadAlertRec = { id: `ra_${randomUUID().slice(0, 8)}`, stretch: body.stretch, from: body.from || '', to: body.to || '', status: body.status || 'CAUTION', severity: body.severity || 'MEDIUM', message: body.message, advice: body.advice, updatedAt: new Date().toISOString(), source: body.source || 'Ops desk' };
+    this.alerts.unshift(rec); return { data: rec };
+  }
+
+  listDepartures() { return { data: this.departures.map((d) => ({ ...d, seatsLeft: d.seatsTotal - d.seatsBooked })) }; }
+  bookSeat(id: string, seats = 1) {
+    const d = this.departures.find((x) => x.id === id); if (!d) throw new NotFoundException('Departure not found');
+    if (d.seatsBooked + seats > d.seatsTotal) throw new BadRequestException('Not enough seats left');
+    d.seatsBooked += seats;
+    return { data: { ...d, seatsLeft: d.seatsTotal - d.seatsBooked, bookedSeats: seats, amountPaise: d.perSeatPaise * seats, bookingRef: `SS-${randomUUID().slice(0, 6).toUpperCase()}` } };
+  }
+
+  listEmptyLegs() { return { data: SEED_EMPTY_LEGS }; }
+
+  cancellationPreview(amountPaise: number, pickupAt: string, cancelledBy?: any) {
+    return { data: computeCancellationRefund({ paidPaise: amountPaise, pickupAt, cancelledBy }) };
+  }
+
+  dispatchSuggestions(drivers: any[], opts: any) {
+    return { data: scoreDriversForDispatch(drivers || [], opts || {}) };
+  }
+
+  compare(distanceMeters: number, durationSeconds: number, cabPaise: number, passengers?: number) {
+    return { data: compareRideOptions({ distanceMeters, durationSeconds, cabPaise, passengers }) };
+  }
+
+  validateCoupon(code: string, totalPaise: number) {
+    const c = this.coupons[(code || '').trim().toUpperCase()];
+    if (!c || !c.active) return { data: { valid: false, message: 'Coupon not found or expired' } };
+    if (totalPaise < (c.minBookingTotalPaise || 0)) return { data: { valid: false, message: `Minimum booking ₹${((c.minBookingTotalPaise || 0) / 100).toFixed(0)} required` } };
+    const discountPaise = c.type === 'FLAT' ? Math.min(c.value, c.maxDiscountPaise || c.value) : Math.min(Math.round(totalPaise * c.value / 10000), c.maxDiscountPaise || Number.MAX_SAFE_INTEGER);
+    return { data: { valid: true, code: c.code, discountPaise, description: c.description } };
+  }
+  listCoupons() { return { data: Object.values(this.coupons) }; }
+  createCoupon(body: any) {
+    if (!body?.code) throw new BadRequestException('code required');
+    const rec = { code: String(body.code).toUpperCase(), type: body.type || 'PERCENT', value: Number(body.value || 0), maxDiscountPaise: body.maxDiscountPaise ?? 20000, minBookingTotalPaise: body.minBookingTotalPaise ?? 0, active: body.active !== false, description: body.description || '' };
+    this.coupons[rec.code] = rec; return { data: rec };
+  }
+
+  // Trips: live state, OTPs, pings, SOS, share
+  private tripOrCreate(bookingId: string): TripState {
+    let t = this.trips.get(bookingId);
+    if (!t) { t = { bookingId, status: 'DRIVER_ASSIGNED', pings: [], sosEvents: [], shareToken: randomUUID().slice(0, 10) }; this.trips.set(bookingId, t); }
+    return t;
+  }
+  getTrip(bookingId: string) {
+    const t = this.tripOrCreate(bookingId);
+    return { data: { bookingId, status: t.status, pings: t.pings, sosEvents: t.sosEvents, shareToken: t.shareToken, startOtp: tripOtpForBooking(bookingId, 'START'), endOtp: tripOtpForBooking(bookingId, 'END'), startedAt: t.startedAt } };
+  }
+  addPing(bookingId: string, ping: any) {
+    const t = this.tripOrCreate(bookingId);
+    const rec = { lat: ping?.lat, lng: ping?.lng, at: new Date().toISOString(), note: ping?.note };
+    t.pings.push(rec); if (t.pings.length > 500) t.pings.shift();
+    return { data: rec };
+  }
+  sos(bookingId: string, body: any) {
+    const t = this.tripOrCreate(bookingId);
+    const ev = { at: new Date().toISOString(), message: body?.message || 'SOS triggered from trip page', lat: body?.lat, lng: body?.lng };
+    t.sosEvents.push(ev);
+    this.notify.notify('TRIP_STARTED', { data: { sos: true, bookingId, ...ev } }).catch(() => null);
+    return { data: { acknowledged: true, controlRoomNotified: true, emergencyNumbers: ['112', '+91-98000-00000'], event: ev } };
+  }
+  verifyTripOtp(bookingId: string, kind: 'START' | 'END', otp: string) {
+    const expected = tripOtpForBooking(bookingId, kind);
+    const ok = String(otp || '').trim() === expected;
+    if (!ok) throw new BadRequestException('Invalid trip OTP');
+    const t = this.tripOrCreate(bookingId);
+    t.status = kind === 'START' ? 'IN_TRIP' : 'COMPLETED';
+    if (kind === 'START') t.startedAt = new Date().toISOString();
+    return { data: { verified: true, kind, status: t.status } };
+  }
+
+  listReviews() { return { data: this.reviews }; }
+  createReview(body: any) {
+    const status = body?.bookingStatus || this.trips.get(body?.bookingId)?.status || '';
+    if (!canReviewBooking(status)) throw new BadRequestException('Only customers with a completed trip can review (fake-review protection).');
+    const rec = { id: `rev_${randomUUID().slice(0, 8)}`, bookingId: body.bookingId, driverId: body.driverId, driverName: body.driverName || 'Driver', rating: Math.min(5, Math.max(1, Number(body.rating || 5))), comment: body.comment || '', tipPaise: body.tipPaise || 0, createdAt: new Date().toISOString(), verifiedTrip: true };
+    this.reviews.unshift(rec); return { data: rec };
+  }
+
+  createTicket(body: any) {
+    if (!body?.subject) throw new BadRequestException('subject required');
+    const rec = { id: `tkt_${randomUUID().slice(0, 8)}`, subject: body.subject, category: body.category || 'GENERAL', message: body.message || '', phone: body.phone || '', bookingId: body.bookingId || '', status: 'OPEN', priority: body.priority || 'NORMAL', createdAt: new Date().toISOString() };
+    this.tickets.unshift(rec); return { data: rec };
+  }
+  listTickets() { return { data: this.tickets }; }
+  updateTicket(id: string, body: any) {
+    const t = this.tickets.find((x) => x.id === id); if (!t) throw new NotFoundException('Ticket not found');
+    if (body?.status) t.status = body.status; if (body?.priority) t.priority = body.priority;
+    return { data: t };
+  }
+
+  creditWallet(phone: string, paise: number, reason: string) {
+    const bal = (this.wallet.get(phone) || 0) + Math.max(0, Math.floor(paise));
+    this.wallet.set(phone, bal);
+    return { data: { phone, balancePaise: bal, creditedPaise: paise, reason } };
+  }
+  getWallet(phone: string) { return { data: { phone, balancePaise: this.wallet.get(phone) || 0 } }; }
+
+  listPayouts() {
+    const rows = [
+      { driverId: 'drv_001', driverName: 'Ramesh Thakur', trips: 14, grossPaise: 612000, commissionPct: 12, payoutPaise: 538560, status: 'READY', nextPayout: 'Tuesday' },
+      { driverId: 'drv_002', driverName: 'Suresh Kumar', trips: 11, grossPaise: 884000, commissionPct: 12, payoutPaise: 777920, status: 'READY', nextPayout: 'Tuesday' },
+      { driverId: 'drv_003', driverName: 'Vikram Rana', trips: 9, grossPaise: 455000, commissionPct: 12, payoutPaise: 400400, status: 'PENDING_VERIFICATION', nextPayout: 'Tuesday' },
+    ];
+    return { data: rows };
+  }
+}

@@ -111,6 +111,10 @@ export const LOCATIONS: Location[] = [
   { id: 'khajjiar', name: 'Khajjiar', city: 'Khajjiar', state: 'Himachal Pradesh', type: 'LANDMARK', lat: 32.5556, lng: 76.0653 },
   { id: 'hamirpur', name: 'Hamirpur (HP)', city: 'Hamirpur', state: 'Himachal Pradesh', type: 'CITY', lat: 31.6862, lng: 76.5213 },
   { id: 'una', name: 'Una', city: 'Una', state: 'Himachal Pradesh', type: 'CITY', lat: 31.4685, lng: 76.2708 },
+  { id: 'jibhi', name: 'Jibhi', city: 'Jibhi', state: 'Himachal Pradesh', type: 'CITY', lat: 31.7419, lng: 77.4243, popular: true },
+  { id: 'tirthan', name: 'Tirthan Valley (Gushaini)', city: 'Kullu', state: 'Himachal Pradesh', type: 'LANDMARK', lat: 31.7531, lng: 77.5275 },
+  { id: 'kaza', name: 'Kaza, Spiti Valley', city: 'Kaza', state: 'Himachal Pradesh', type: 'CITY', lat: 32.2311, lng: 78.0748, popular: true },
+  { id: 'pgimer', name: 'PGIMER, Chandigarh', city: 'Chandigarh', state: 'Chandigarh', type: 'LANDMARK', lat: 30.7650, lng: 76.7760, popular: true },
 ];
 
 export const VEHICLE_CATEGORIES: VehicleCategory[] = [
@@ -199,6 +203,11 @@ export const ROUTES: Route[] = [
   { id: 'r-airport-shimla', slug: 'chandigarh-airport-to-shimla-taxi', fromId: 'chd-airport', toId: 'shimla', distanceMeters: 120000, durationSeconds: 15000, isHillRoute: true, tollPaise: 15000, stateTaxPaise: 0, parkingPaise: 15000, popular: true, notes: 'Airport pickup with flight tracking.' },
   { id: 'r-airport-manali', slug: 'chandigarh-airport-to-manali-taxi', fromId: 'chd-airport', toId: 'manali', distanceMeters: 315000, durationSeconds: 33000, isHillRoute: true, tollPaise: 45000, stateTaxPaise: 0, parkingPaise: 15000, popular: true },
   { id: 'r-chd-airport-drop', slug: 'chandigarh-to-airport-taxi', fromId: 'chd-city', toId: 'chd-airport', distanceMeters: 15000, durationSeconds: 1800, isHillRoute: false, tollPaise: 0, stateTaxPaise: 0, parkingPaise: 0, popular: false },
+  { id: 'r-chd-jibhi', slug: 'chandigarh-to-jibhi-taxi', fromId: 'chd-city', toId: 'jibhi', distanceMeters: 245000, durationSeconds: 27000, isHillRoute: true, tollPaise: 30000, stateTaxPaise: 0, parkingPaise: 0, popular: true, notes: 'Via Aut tunnel, then Tirthan valley road. Jalori Pass conditions apply.' },
+  { id: 'r-chd-kaza', slug: 'chandigarh-to-kaza-spiti-taxi', fromId: 'chd-city', toId: 'kaza', distanceMeters: 420000, durationSeconds: 39600, isHillRoute: true, tollPaise: 45000, stateTaxPaise: 5000, parkingPaise: 0, popular: true, notes: 'Spiti circuit via Shimla–Kinnaur or Manali–Kunzum (seasonal). Snow-Ready recommended.' },
+  { id: 'r-chd-kasol', slug: 'chandigarh-to-kasol-taxi', fromId: 'chd-city', toId: 'kasol', distanceMeters: 290000, durationSeconds: 28800, isHillRoute: true, tollPaise: 40000, stateTaxPaise: 0, parkingPaise: 0, popular: true },
+  { id: 'r-shimla-manali', slug: 'shimla-to-manali-taxi', fromId: 'shimla', toId: 'manali', distanceMeters: 245000, durationSeconds: 27000, isHillRoute: true, tollPaise: 35000, stateTaxPaise: 0, parkingPaise: 0, popular: false, notes: 'Intra-Himachal route.' },
+  { id: 'r-manali-dharamshala', slug: 'manali-to-dharamshala-taxi', fromId: 'manali', toId: 'dharamshala', distanceMeters: 215000, durationSeconds: 21600, isHillRoute: true, tollPaise: 30000, stateTaxPaise: 0, parkingPaise: 0, popular: false, notes: 'Intra-Himachal route via Mandi.' },
 ];
 
 export const FARE_RULES: FareRule[] = [
@@ -237,6 +246,9 @@ export const ADD_ONS: AddOn[] = [
   { code: 'CHILD_SEAT', label: 'Child seat', description: 'Safety seat for little ones', pricePaise: 15000, perDay: true, icon: 'baby' },
   { code: 'SNOW_CHAINS', label: 'Snow chains', description: 'For winter hill routes (seasonal)', pricePaise: 50000, perDay: false, icon: 'snowflake' },
   { code: 'COMFORT_KIT', label: 'Comfort kit', description: 'Water, mints, sickness bags, tissues', pricePaise: 9900, perDay: false, icon: 'heart' },
+  { code: 'WHEELCHAIR_FRIENDLY', label: 'Wheelchair-friendly vehicle', description: 'Easy-access vehicle + attendant seat (Care Ride)', pricePaise: 25000, perDay: false, icon: 'heart' },
+  { code: 'WAIT_AT_HOSPITAL', label: 'Wait-at-hospital package', description: 'Driver waits up to 4 hrs at hospital (Care Ride)', pricePaise: 49900, perDay: false, icon: 'clock' },
+  { code: 'FRONT_SEAT_RESERVATION', label: 'Front seat reservation', description: 'For motion sickness / elderly travellers', pricePaise: 0, perDay: false, icon: 'heart' },
 ];
 
 export function getLocationById(id: string): Location | undefined {

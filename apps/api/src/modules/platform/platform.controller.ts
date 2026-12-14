@@ -1,0 +1,53 @@
+import { Body, Controller, Get, Param, Patch, Post, Query, Req, Inject } from '@nestjs/common';
+import { PlatformService } from './platform.service';
+import { Public, Roles } from '../../common/auth';
+import { AuditService } from '../../common/audit';
+import { tripOtpForBooking } from './platform.engine';
+
+@Controller()
+export class PlatformController {
+  constructor(
+    @Inject(PlatformService) private readonly svc: PlatformService,
+    @Inject(AuditService) private readonly audit: AuditService,
+  ) {}
+
+  // Road & weather board
+  @Public() @Get('road-alerts') roadAlerts() { return this.svc.listRoadAlerts(); }
+  @Roles('ADMIN', 'OPS') @Post('road-alerts') async createAlert(@Body() b: any, @Req() r: any) { const out = this.svc.createRoadAlert(b); this.audit.record({ actorId: r.user?.sub, actorPhone: r.user?.phone, actorRole: r.user?.role, action: 'ROAD_ALERT_CREATE', resourceType: 'road_alert', resourceId: (out.data as any).id }); return out; }
+
+  // Seat sharing + empty legs
+  @Public() @Get('seat-sharing/departures') departures() { return this.svc.listDepartures(); }
+  @Public() @Post('seat-sharing/departures/:id/book') bookSeat(@Param('id') id: string, @Body() b: any) { return this.svc.bookSeat(id, Number(b?.seats || 1)); }
+  @Public() @Get('empty-legs') emptyLegs() { return this.svc.listEmptyLegs(); }
+
+  // Pricing helpers
+  @Public() @Get('platform/cancellation-preview') cancellation(@Query('amountPaise') a: string, @Query('pickupAt') p: string, @Query('cancelledBy') c?: string) { return this.svc.cancellationPreview(Number(a || 0), p, c); }
+  @Public() @Get('platform/compare') compare(@Query('distanceMeters') d: string, @Query('durationSeconds') du: string, @Query('cabPaise') c: string, @Query('passengers') p?: string) { return this.svc.compare(Number(d || 115000), Number(du || 14400), Number(c || 350000), p ? Number(p) : 2); }
+  @Public() @Post('platform/coupons/validate') validateCoupon(@Body() b: any) { return this.svc.validateCoupon(b?.code, Number(b?.totalPaise || 0)); }
+  @Public() @Get('coupons') coupons() { return this.svc.listCoupons(); }
+  @Roles('ADMIN') @Post('coupons') async createCoupon(@Body() b: any, @Req() r: any) { const out = this.svc.createCoupon(b); this.audit.record({ actorId: r.user?.sub, actorPhone: r.user?.phone, actorRole: r.user?.role, action: 'COUPON_CREATE', resourceType: 'coupon', resourceId: b.code }); return out; }
+
+  // Dispatch intelligence
+  @Roles('ADMIN', 'OPS') @Post('platform/dispatch/suggestions') suggestions(@Body() b: any) { return this.svc.dispatchSuggestions(b?.drivers, b?.opts); }
+
+  // Live trips
+  @Public() @Get('trips/:bookingId') trip(@Param('bookingId') id: string) { return this.svc.getTrip(id); }
+  @Public() @Post('trips/:bookingId/ping') ping(@Param('bookingId') id: string, @Body() b: any) { return this.svc.addPing(id, b); }
+  @Public() @Post('trips/:bookingId/sos') sos(@Param('bookingId') id: string, @Body() b: any) { return this.svc.sos(id, b); }
+  @Public() @Post('trips/:bookingId/verify-otp') verifyOtp(@Param('bookingId') id: string, @Body() b: any) { return this.svc.verifyTripOtp(id, b?.kind === 'END' ? 'END' : 'START', b?.otp || ''); }
+  @Public() @Get('trips/:bookingId/otps') otps(@Param('bookingId') id: string) { return { data: { startOtp: tripOtpForBooking(id, 'START'), endOtp: tripOtpForBooking(id, 'END') } }; }
+
+  // Reviews (verified trips only)
+  @Public() @Get('reviews') reviews() { return this.svc.listReviews(); }
+  @Public() @Post('reviews') createReview(@Body() b: any) { return this.svc.createReview(b); }
+
+  // Support tickets / lost & found / callback
+  @Public() @Post('support/tickets') createTicket(@Body() b: any) { return this.svc.createTicket(b); }
+  @Roles('ADMIN', 'OPS') @Get('support/tickets') tickets() { return this.svc.listTickets(); }
+  @Roles('ADMIN', 'OPS') @Patch('support/tickets/:id') async updateTicket(@Param('id') id: string, @Body() b: any, @Req() r: any) { const out = this.svc.updateTicket(id, b); this.audit.record({ actorId: r.user?.sub, actorPhone: r.user?.phone, actorRole: r.user?.role, action: 'TICKET_UPDATE', resourceType: 'support_ticket', resourceId: id, meta: b }); return out; }
+
+  // Wallet + payouts
+  @Public() @Get('wallet/:phone') wallet(@Param('phone') p: string) { return this.svc.getWallet(p); }
+  @Roles('ADMIN', 'OPS') @Post('wallet/credit') credit(@Body() b: any) { return this.svc.creditWallet(b?.phone, Number(b?.amountPaise || 0), b?.reason || 'adjustment'); }
+  @Roles('ADMIN', 'OPS') @Get('payouts') payouts() { return this.svc.listPayouts(); }
+}
