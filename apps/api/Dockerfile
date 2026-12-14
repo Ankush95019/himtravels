@@ -21,4 +21,5 @@ ENV NODE_ENV=production
 EXPOSE 4000
 
 # Run migrations then start (safe for deploys; migrate deploy is idempotent)
-CMD ["sh", "-c", "npx prisma migrate deploy && node dist/main.js"]
+# Note: nest/tsc emits to dist/apps/api/src/main.js because monorepo package paths pull rootDir up to the repo root.
+CMD ["sh", "-c", "npx prisma migrate deploy && node dist/apps/api/src/main.js"]

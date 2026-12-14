@@ -15,8 +15,8 @@ export class PaymentsController {
   @Public()
   @Post('confirm')
   confirm(@Body() body: { orderId: string; paymentId: string; signature?: string }) {
-    const ok = this.paymentsService.verifySignature(body);
-    return { ok, ...body, status: ok ? 'CAPTURED' : 'FAILED' };
+    const result = this.paymentsService.confirmPayment(body);
+    return { ok: result.ok, ...body, status: result.payment.status };
   }
 
   @Public()

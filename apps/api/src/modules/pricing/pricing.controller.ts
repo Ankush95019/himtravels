@@ -9,7 +9,7 @@ export class PricingController {
   @Public()
   @Get('routes')
   routes() {
-    return this.pricingService.routes();
+    return { data: this.pricingService.listRoutes() };
   }
 
   @Public()
@@ -21,6 +21,6 @@ export class PricingController {
   @Public()
   @Post('quote/all')
   quoteAll(@Body() body: QuoteRequestDto) {
-    return { data: this.pricingService.quoteAll(body) };
+    return { data: this.pricingService.quoteAllCategories(body) };
   }
 }

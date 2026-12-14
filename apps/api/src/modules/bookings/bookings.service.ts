@@ -31,7 +31,7 @@ export interface DriverRecord {
   status: 'AVAILABLE' | 'ON_TRIP' | 'OFFLINE';
 }
 
-interface BookingRecord {
+export interface BookingRecord {
   id: string;
   bookingNumber: string;
   status: BookingStatus;
@@ -155,7 +155,7 @@ export class BookingsService {
       mem.updatedAt = new Date().toISOString();
     }
 
-    return { data: { bookingId: booking.id, bookingNumber: booking.bookingNumber, amountPaise, ...order } };
+    return { data: { ...order, bookingNumber: booking.bookingNumber, bookingId: booking.id, amountPaise } };
   }
 
   async confirmPayment(bookingId: string, params: { orderId: string; paymentId?: string; signature?: string }) {
