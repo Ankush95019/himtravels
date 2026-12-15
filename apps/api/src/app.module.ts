@@ -6,6 +6,7 @@ import { PricingModule } from './modules/pricing/pricing.module';
 import { BookingsModule } from './modules/bookings/bookings.module';
 import { PlatformModule } from './modules/platform/platform.module';
 import { GrowthModule } from './modules/growth/growth.module';
+import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -25,6 +26,7 @@ import { AuditModule } from './common/audit.module';
     BookingsModule,
     PlatformModule,
     GrowthModule,
+    AnalyticsModule,
   ],
   controllers: [HealthController],
   providers: [
