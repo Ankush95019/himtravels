@@ -5,6 +5,7 @@ import { ROUTES, getRouteLabel, getFareRule } from '@/lib/data';
 import { computeFare } from '@/lib/pricing';
 import { formatKm, formatDuration, formatPaise } from '@/lib/utils';
 import { Reveal, Stagger, StaggerItem } from '@/components/ui/Reveal';
+import { DemandForm } from '@/components/home/DemandForm';
 
 export const metadata: Metadata = {
   title: 'Taxi Routes & Fares — Himachal ↔ Chandigarh',
@@ -42,6 +43,7 @@ export default function RoutesPage() {
       <div className="container-page mt-10 space-y-12">
         <RouteGroup title="From Chandigarh / Tricity" subtitle="Popular outbound routes to Himachal Pradesh" routes={fromChandigarh} />
         <RouteGroup title="To Chandigarh / Tricity" subtitle="Return trips and airport/railway drops" routes={toChandigarh} />
+        <DemandForm />
       </div>
     </div>
   );

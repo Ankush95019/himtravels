@@ -91,4 +91,13 @@ export const api = {
   payouts: () => request<any>('/payouts'),
   transitionBooking: (id: string, body: any) => request<any>(`/bookings/${id}/transition`, { method: 'POST', body: JSON.stringify(body) }),
   auditLog: () => request<any>('/admin/audit?limit=100'),
+  // Growth (Phase 4)
+  guides: () => request<any>('/cms/guides'),
+  guide: (slug: string) => request<any>(`/cms/guides/${slug}`),
+  createGuide: (body: any) => request<any>('/cms/guides', { method: 'POST', body: JSON.stringify(body) }),
+  whatsappChat: (text: string, phone?: string) => request<any>('/whatsapp/webhook', { method: 'POST', body: JSON.stringify({ message: text, from: phone || '' }) }),
+  planTrip: (body: any) => request<any>('/trip-planner/plan', { method: 'POST', body: JSON.stringify(body) }),
+  flightStatus: (flightNo: string, date?: string) => request<any>(`/flights/${encodeURIComponent(flightNo)}/status${date ? `?date=${encodeURIComponent(date)}` : ''}`),
+  logDemand: (body: any) => request<any>('/demand/search', { method: 'POST', body: JSON.stringify(body) }),
+  listDemand: () => request<any>('/demand/search'),
 };

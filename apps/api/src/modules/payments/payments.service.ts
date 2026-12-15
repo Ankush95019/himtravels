@@ -1,5 +1,21 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
-import { createHmac, randomUUID } from 'crypto';
+import { createHmac, randomUUID, timingSafeEqual } from 'crypto';
+
+/** Constant-time HMAC-SHA256 signature check (Razorpay payment + webhook signatures). */
+export function verifyHmacSha256(payload: string, signature: string, secret: string): boolean {
+  if (!signature || !secret) return false;
+  const expected = createHmac('sha256', secret).update(payload).digest('hex');
+  const a = Buffer.from(expected); const b = Buffer.from(signature);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+/** Razorpay checkout signature: HMAC_SHA256(orderId + "|" + paymentId, keySecret). */
+export function verifyPaymentSignature(orderId: string, paymentId: string, signature: string, secret: string): boolean {
+  return verifyHmacSha256(`${orderId}|${paymentId}`, signature, secret);
+}
+/** Razorpay webhook signature: HMAC_SHA256(rawBody, webhookSecret). */
+export function verifyWebhookSignature(rawBody: string, signature: string, secret: string): boolean {
+  return verifyHmacSha256(rawBody, signature, secret);
+}
 
 export interface CreateOrderInput {
   bookingId: string;
@@ -91,8 +107,23 @@ export class PaymentsService {
   verifySignature(orderId: string, paymentId: string, signature: string): boolean {
     const secret = process.env.RAZORPAY_KEY_SECRET;
     if (!secret) return false;
-    const expected = createHmac('sha256', secret).update(`${orderId}|${paymentId}`).digest('hex');
-    return expected === signature;
+    return verifyPaymentSignature(orderId, paymentId, signature, secret);
+  }
+
+  verifyWebhook(rawBody: string, signature: string): boolean {
+    const secret = process.env.RAZORPAY_WEBHOOK_SECRET || process.env.RAZORPAY_KEY_SECRET;
+    if (!secret) return true; // dev/mock mode: no secret configured
+    return verifyWebhookSignature(rawBody, signature, secret);
+  }
+
+  /** Idempotent webhook reconciliation: payment.captured confirms the order exactly once. */
+  handleWebhook(event: string, payload: any) {
+    const orderId = payload?.payload?.payment?.entity?.order_id || payload?.orderId || payload?.order_id;
+    if (event === 'payment.captured' && orderId) {
+      try { return this.confirmPayment({ orderId, paymentId: payload?.payload?.payment?.entity?.id }); }
+      catch (e) { return { ok: false, ignored: true, reason: (e as Error).message, event }; }
+    }
+    return { ok: true, ignored: true, event };
   }
 
   /**
