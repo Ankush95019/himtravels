@@ -8,6 +8,7 @@ import { PlatformModule } from './modules/platform/platform.module';
 import { GrowthModule } from './modules/growth/growth.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { LaunchModule } from './modules/launch/launch.module';
+import { FlagsModule } from './modules/flags/flags.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -29,6 +30,7 @@ import { AuditModule } from './common/audit.module';
     GrowthModule,
     AnalyticsModule,
     LaunchModule,
+    FlagsModule,
   ],
   controllers: [HealthController],
   providers: [

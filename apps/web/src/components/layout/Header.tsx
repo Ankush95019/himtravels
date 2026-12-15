@@ -6,19 +6,32 @@ import { Menu, X, Phone, MapPin, ChevronRight, Moon, Sun, Globe } from 'lucide-r
 import { useLang, type Lang } from '@/lib/i18n';
 import { useEffect } from 'react';
 import { cn } from '@/lib/utils';
+import { api } from '@/lib/api';
 
-const navLinks = [
+const navLinks: { href: string; key: string; flag?: string }[] = [
   { href: '/routes', key: 'routes' },
-  { href: '/empty-leg-deals', key: 'deals' },
+  { href: '/empty-leg-deals', key: 'deals', flag: 'empty_leg_deals' },
   { href: '/road-status', key: 'road' },
-  { href: '/seat-sharing', key: 'seats' },
-  { href: '/care-ride', key: 'care' },
+  { href: '/seat-sharing', key: 'seats', flag: 'seat_sharing' },
+  { href: '/care-ride', key: 'care', flag: 'care_ride' },
   { href: '/my-bookings', key: 'bookings' },
   { href: '/support', key: 'support' },
 ];
 
 export function Header() {
   const [open, setOpen] = useState(false);
+  const [flags, setFlags] = useState<Record<string, boolean> | null>(null);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const r: any = await api.getFlags();
+        if (alive && r?.data?.flags) setFlags(r.data.flags);
+      } catch { /* fail-open: show all nav entries */ }
+    })();
+    return () => { alive = false; };
+  }, []);
+  const visibleLinks = navLinks.filter((l) => !l.flag || flags === null || flags[l.flag] !== false);
   const { lang, setLang, t } = useLang();
   const [dark, setDark] = useState(false);
   useEffect(() => { const v = localStorage.getItem('giricab_theme') === 'dark'; setDark(v); document.documentElement.classList.toggle('dark', v); }, []);
@@ -43,7 +56,7 @@ export function Header() {
         </Link>
 
         <nav className="hidden items-center gap-1 lg:flex" aria-label="Primary">
-          {navLinks.map((link) => (
+          {visibleLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}
@@ -93,7 +106,7 @@ export function Header() {
         )}
       >
         <nav className="container-page flex flex-col gap-1 py-4" aria-label="Mobile">
-          {navLinks.map((link) => (
+          {visibleLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}

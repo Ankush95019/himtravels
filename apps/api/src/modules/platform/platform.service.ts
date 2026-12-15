@@ -1,7 +1,8 @@
-import { Injectable, BadRequestException, NotFoundException, Inject } from '@nestjs/common';
+import { Injectable, BadRequestException, ForbiddenException, NotFoundException, Inject, Optional } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { computeCancellationRefund, scoreDriversForDispatch, emptyLegPricing, seatSharingPerSeatPaise, tripOtpForBooking, canReviewBooking, compareRideOptions, matchReturnTrips, kycSummary, isKycDocType, type KycDocument, type KycDocType, REFERRAL_REWARD_PAISE, normalizePhoneKey, referralCodeForPhone, evaluateReferralSettlement, type ReferralAttribution } from './platform.engine';
 import { NotificationsService } from '../notifications/notifications.service';
+import { FlagsService } from '../flags/flags.service';
 
 /**
  * PlatformService — Phase 2/3 operational features.
@@ -102,7 +103,10 @@ export class PlatformService {
     CARE200: { code: 'CARE200', type: 'FLAT', value: 20000, maxDiscountPaise: 20000, minBookingTotalPaise: 150000, active: true, description: 'Care Ride: ₹200 off hospital trips' },
   };
 
-  constructor(@Inject(NotificationsService) private readonly notify: NotificationsService) {}
+  constructor(
+    @Inject(NotificationsService) private readonly notify: NotificationsService,
+    @Optional() @Inject(FlagsService) private readonly flags?: FlagsService,
+  ) {}
 
   listRoadAlerts() { return { data: this.alerts }; }
   createRoadAlert(body: Partial<RoadAlertRec>) {
@@ -296,6 +300,9 @@ export class PlatformService {
   applyReferral(phone: string, code: string) {
     const invitedPhone = normalizePhoneKey(phone);
     if (!invitedPhone) throw new BadRequestException('A valid phone number is required');
+    if (this.flags && !this.flags.isEnabled('referrals', { subject: invitedPhone })) {
+      throw new ForbiddenException('Referrals are currently paused');
+    }
     const cleanCode = String(code || '').trim().toUpperCase();
     const inviterPhone = this.referralCodes.get(cleanCode);
     if (!inviterPhone) throw new BadRequestException('Invalid referral code');
@@ -311,6 +318,9 @@ export class PlatformService {
     const attr = this.referralAttributions.get(invitedPhone);
     const decision = evaluateReferralSettlement({ bookingStatus, attribution: attr });
     if (!decision.eligible) return { settled: false, reason: decision.reason };
+    if (this.flags && !this.flags.isEnabled('referrals', { subject: invitedPhone })) {
+      return { settled: false, reason: 'referrals paused' };
+    }
     attr!.settledBookingId = bookingId;
     attr!.settledAt = new Date().toISOString();
     this.creditWallet(attr!.inviterPhone, REFERRAL_REWARD_PAISE, 'referral_reward');
