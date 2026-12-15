@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Check, ChevronDown, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -26,11 +27,22 @@ interface SelectProps {
   disabled?: boolean;
 }
 
+interface AnchorPos {
+  top?: number;
+  bottom?: number;
+  left: number;
+  width: number;
+  flip: boolean;
+}
+
 /**
- * Custom animated dropdown replacing native <select>:
- * spring popover panel, grouped headings, check on the selected
- * option, full keyboard support (arrows / enter / escape), closes on
- * outside click. Respects prefers-reduced-motion.
+ * Custom animated dropdown replacing native selects.
+ * The panel is rendered in a portal with fixed positioning anchored
+ * to the trigger, so it can never be clipped by overflow-hidden
+ * ancestors (hero blobs, cards) or covered by later sections
+ * (route ticker). It flips above the trigger near the viewport
+ * bottom and repositions on scroll/resize. Keyboard accessible,
+ * theme-aware (light + dark). Respects prefers-reduced-motion.
  */
 export function Select({
   value,
@@ -47,16 +59,57 @@ export function Select({
 }: SelectProps) {
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(-1);
+  const [pos, setPos] = useState<AnchorPos | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const reduce = useReducedMotion();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
 
   const selected = options.find((o) => o.value === value);
 
+  // Anchor the portal panel to the trigger; keep it in sync on scroll/resize.
+  useEffect(() => {
+    if (!open) return;
+    const update = () => {
+      const r = btnRef.current?.getBoundingClientRect();
+      if (!r) return;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const w = Math.min(Math.max(r.width, size === 'sm' ? 170 : r.width), vw - 16);
+      const left = Math.max(8, Math.min(r.left, vw - 8 - w));
+      const needed = 300;
+      const flip = vh - r.bottom < needed && r.top > vh - r.bottom;
+      setPos(
+        flip
+          ? { bottom: vh - r.top + 8, left, width: w, flip }
+          : { top: r.bottom + 8, left, width: w, flip },
+      );
+    };
+    update();
+    window.addEventListener('scroll', update, true);
+    window.addEventListener('resize', update);
+    return () => {
+      window.removeEventListener('scroll', update, true);
+      window.removeEventListener('resize', update);
+    };
+  }, [open, size]);
+
+  // Outside click (portal panel counts as inside) + Escape handled in keydown.
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent | TouchEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+      const t = e.target as Node;
+      if (
+        rootRef.current?.contains(t) ||
+        panelRef.current?.contains(t) ||
+        btnRef.current?.contains(t)
+      ) {
+        return;
+      }
+      setOpen(false);
     };
     document.addEventListener('mousedown', onDown);
     document.addEventListener('touchstart', onDown);
@@ -82,6 +135,7 @@ export function Select({
   const choose = (opt: SelectOption) => {
     onChange(opt.value);
     setOpen(false);
+    btnRef.current?.focus();
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -98,10 +152,10 @@ export function Select({
       setOpen(false);
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setHighlight((h) => (h + 1) % options.length);
+      setHighlight((h) => (options.length ? (h + 1) % options.length : -1));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      setHighlight((h) => (h - 1 + options.length) % options.length);
+      setHighlight((h) => (options.length ? (h - 1 + options.length) % options.length : -1));
     } else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       const opt = options[highlight];
@@ -117,13 +171,14 @@ export function Select({
         <Icon
           aria-hidden
           className={cn(
-            'pointer-events-none absolute left-3.5 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-brand-600',
+            'pointer-events-none absolute left-3.5 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-brand-600 dark:text-brand-300',
             iconClassName,
           )}
         />
       )}
       <button
         type="button"
+        ref={btnRef}
         id={id}
         aria-label={ariaLabel}
         aria-haspopup="listbox"
@@ -135,76 +190,89 @@ export function Select({
           'input-field flex items-center justify-between gap-2 text-left transition-all duration-200',
           size === 'sm' ? 'py-2 pr-8 text-sm' : 'py-3.5 pr-10 text-[15px]',
           Icon && (size === 'sm' ? 'pl-9' : 'pl-10'),
-          open && 'border-brand-500 ring-4 ring-brand-100',
+          open && 'border-brand-500 ring-4 ring-brand-100 dark:ring-brand-500/20',
           disabled && 'cursor-not-allowed opacity-60',
         )}
       >
-        <span className={cn('truncate', selected ? 'text-ink-900' : 'text-[#8A9692]')}>
+        <span className={cn('truncate', selected ? 'text-[var(--fg)]' : 'text-[#8A9692] dark:text-[#7E938A]')}>
           {selected ? selected.label : placeholder}
         </span>
         <ChevronDown
           aria-hidden
           className={cn(
             'h-4 w-4 flex-none text-[#8A9692] transition-transform duration-300',
-            open && 'rotate-180 text-brand-600',
+            open && 'rotate-180 text-brand-600 dark:text-brand-300',
           )}
         />
       </button>
 
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            role="listbox"
-            aria-label={ariaLabel}
-            initial={{ opacity: 0, y: reduce ? 0 : -6, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: reduce ? 0 : -6, scale: 0.98 }}
-            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-            className={cn(
-              'absolute left-0 top-full z-50 mt-2 origin-top overflow-hidden rounded-2xl border border-[#E3DED2] bg-white shadow-lift ring-1 ring-black/5',
-              size === 'sm' ? 'min-w-[10rem]' : 'right-0 w-full min-w-full',
-            )}
-          >
-            <div className="scrollbar-thin max-h-64 overflow-y-auto p-1.5">
-              {options.map((opt, i) => {
-                const showGroup = opt.group && opt.group !== lastGroup;
-                lastGroup = opt.group;
-                const isSelected = opt.value === value;
-                return (
-                  <div key={`${opt.value}-${i}`}>
-                    {showGroup && (
-                      <p className="px-2.5 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wider text-brand-600">
-                        {opt.group}
-                      </p>
-                    )}
-                    <button
-                      type="button"
-                      role="option"
-                      aria-selected={isSelected}
-                      ref={(el) => {
-                        itemRefs.current[i] = el;
-                      }}
-                      onMouseEnter={() => setHighlight(i)}
-                      onClick={() => choose(opt)}
-                      className={cn(
-                        'flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-sm transition-colors duration-150',
-                        i === highlight && 'bg-brand-50',
-                        isSelected ? 'font-semibold text-brand-800' : 'text-ink-900',
+      {mounted && createPortal(
+        <AnimatePresence>
+          {open && pos && (
+            <motion.div
+              ref={panelRef}
+              role="listbox"
+              aria-label={ariaLabel}
+              initial={{ opacity: 0, y: reduce ? 0 : pos.flip ? 6 : -6, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: reduce ? 0 : pos.flip ? 6 : -6, scale: 0.98 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+              style={{
+                position: 'fixed',
+                top: pos.top,
+                bottom: pos.bottom,
+                left: pos.left,
+                width: pos.width,
+                zIndex: 130,
+                transformOrigin: pos.flip ? 'bottom left' : 'top left',
+              }}
+              className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--card)] text-[var(--fg)] shadow-lift ring-1 ring-black/5 dark:ring-white/10"
+            >
+              <div className="scrollbar-thin max-h-64 overflow-y-auto p-1.5">
+                {options.map((opt, i) => {
+                  const showGroup = opt.group && opt.group !== lastGroup;
+                  lastGroup = opt.group;
+                  const isSelected = opt.value === value;
+                  return (
+                    <div key={`${opt.value}-${i}`}>
+                      {showGroup && (
+                        <p className="px-2.5 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wider text-brand-600 dark:text-brand-300">
+                          {opt.group}
+                        </p>
                       )}
-                    >
-                      <span className="flex-1 truncate">{opt.label}</span>
-                      {isSelected && <Check className="h-4 w-4 flex-none text-brand-600" aria-hidden />}
-                    </button>
-                  </div>
-                );
-              })}
-              {options.length === 0 && (
-                <p className="px-3 py-3 text-sm text-[#8A9692]">No options available</p>
-              )}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={isSelected}
+                        ref={(el) => {
+                          itemRefs.current[i] = el;
+                        }}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onMouseEnter={() => setHighlight(i)}
+                        onClick={() => choose(opt)}
+                        className={cn(
+                          'flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-sm transition-colors duration-150',
+                          i === highlight && 'bg-brand-50 dark:bg-white/[0.08]',
+                          isSelected
+                            ? 'font-semibold text-brand-800 dark:text-brand-200'
+                            : 'text-[var(--fg)]',
+                        )}
+                      >
+                        <span className="flex-1 truncate">{opt.label}</span>
+                        {isSelected && <Check className="h-4 w-4 flex-none text-brand-600 dark:text-brand-300" aria-hidden />}
+                      </button>
+                    </div>
+                  );
+                })}
+                {options.length === 0 && (
+                  <p className="px-3 py-3 text-sm text-[#8A9692]">No options available</p>
+                )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
     </div>
   );
 }

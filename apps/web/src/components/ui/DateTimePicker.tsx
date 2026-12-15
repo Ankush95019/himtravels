@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion, useReducedMotion, type MotionStyle } from 'framer-motion';
 import { CalendarClock, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -54,18 +55,62 @@ function fmtDate(key: string): string {
 }
 
 /* ------------------------------------------------------------------ */
-/* shared popover behaviour                                            */
+/* anchored portal popover behaviour                                   */
+/* Panels render in a portal (fixed) so overflow-hidden ancestors    */
+/* and later sections can never clip or cover them.                  */
 /* ------------------------------------------------------------------ */
 
-function usePopover(onOpen: () => void) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const reduce = useReducedMotion();
+interface AnchorPos {
+  top?: number;
+  bottom?: number;
+  left: number;
+  width: number;
+  flip: boolean;
+}
 
+function useAnchoredPopover(onOpen: () => void, neededHeight: number, panelWidth: number) {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<AnchorPos | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const reduce = useReducedMotion();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
+
+  // Anchor + keep anchored on scroll/resize while open.
+  useEffect(() => {
+    if (!open) return;
+    const update = () => {
+      const r = btnRef.current?.getBoundingClientRect();
+      if (!r) return;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const w = Math.min(panelWidth, vw - 16);
+      const left = Math.max(8, Math.min(r.left, vw - 8 - w));
+      const flip = vh - r.bottom < neededHeight && r.top > vh - r.bottom;
+      setPos(
+        flip
+          ? { bottom: vh - r.top + 8, left, width: w, flip }
+          : { top: r.bottom + 8, left, width: w, flip },
+      );
+    };
+    update();
+    window.addEventListener('scroll', update, true);
+    window.addEventListener('resize', update);
+    return () => {
+      window.removeEventListener('scroll', update, true);
+      window.removeEventListener('resize', update);
+    };
+  }, [open, neededHeight, panelWidth]);
+
+  // Outside click (portal panel counts as inside) + Escape.
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent | TouchEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      const t = e.target as Node;
+      if (rootRef.current?.contains(t) || panelRef.current?.contains(t) || btnRef.current?.contains(t)) return;
+      setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
@@ -85,8 +130,23 @@ function usePopover(onOpen: () => void) {
     setOpen((v) => !v);
   };
 
-  return { open, setOpen, ref, toggle, reduce };
+  return { open, setOpen, pos, rootRef, btnRef, panelRef, toggle, reduce, mounted };
 }
+
+function panelStyle(pos: AnchorPos): MotionStyle {
+  return {
+    position: 'fixed',
+    top: pos.top,
+    bottom: pos.bottom,
+    left: pos.left,
+    width: pos.width,
+    zIndex: 130,
+    transformOrigin: pos.flip ? 'bottom left' : 'top left',
+  };
+}
+
+const panelClass =
+  'overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--card)] text-[var(--fg)] shadow-lift ring-1 ring-black/5 dark:ring-white/10';
 
 /* ------------------------------------------------------------------ */
 /* calendar grid                                                       */
@@ -131,11 +191,11 @@ function CalendarGrid({
           disabled={monthDiff <= 0}
           onClick={() => onNavigate(-1)}
           aria-label="Previous month"
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-[#5A6A66] transition-colors hover:bg-brand-50 hover:text-brand-700 disabled:opacity-30 disabled:hover:bg-transparent"
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-[#5A6A66] transition-colors hover:bg-brand-50 hover:text-brand-700 disabled:opacity-30 disabled:hover:bg-transparent dark:text-[#A9BDB3] dark:hover:bg-white/[0.08] dark:hover:text-brand-200"
         >
           <ChevronLeft className="h-4 w-4" aria-hidden />
         </motion.button>
-        <p className="font-display text-[15px] font-semibold text-ink-950" aria-live="polite">
+        <p className="font-display text-[15px] font-semibold text-[var(--fg)]" aria-live="polite">
           {MONTHS[m]} {y}
         </p>
         <motion.button
@@ -144,7 +204,7 @@ function CalendarGrid({
           disabled={monthDiff >= 11}
           onClick={() => onNavigate(1)}
           aria-label="Next month"
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-[#5A6A66] transition-colors hover:bg-brand-50 hover:text-brand-700 disabled:opacity-30 disabled:hover:bg-transparent"
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-[#5A6A66] transition-colors hover:bg-brand-50 hover:text-brand-700 disabled:opacity-30 disabled:hover:bg-transparent dark:text-[#A9BDB3] dark:hover:bg-white/[0.08] dark:hover:text-brand-200"
         >
           <ChevronRight className="h-4 w-4" aria-hidden />
         </motion.button>
@@ -185,9 +245,9 @@ function CalendarGrid({
                   isSelected
                     ? 'bg-gradient-to-b from-brand-500 to-brand-700 font-bold text-white shadow-glow-brand'
                     : isToday
-                      ? 'font-bold text-brand-700 ring-1 ring-brand-300 hover:bg-brand-50'
-                      : 'text-ink-900 hover:bg-brand-50 hover:text-brand-700',
-                  disabled && 'cursor-not-allowed text-[#C4CBC6] hover:bg-transparent hover:text-[#C4CBC6]',
+                      ? 'font-bold text-brand-700 ring-1 ring-brand-300 hover:bg-brand-50 dark:text-brand-200 dark:hover:bg-white/[0.08]'
+                      : 'text-[var(--fg)] hover:bg-brand-50 hover:text-brand-700 dark:hover:bg-white/[0.08] dark:hover:text-brand-200',
+                  disabled && 'cursor-not-allowed text-[#C4CBC6] hover:bg-transparent hover:text-[#C4CBC6] dark:text-[#54655D] dark:hover:bg-transparent dark:hover:text-[#54655D]',
                 )}
               >
                 {day}
@@ -237,7 +297,7 @@ function TimeSlots({
                 'rounded-lg px-1 py-1.5 text-xs font-medium transition-all duration-150 active:scale-95',
                 sel
                   ? 'bg-gradient-to-b from-brand-500 to-brand-700 font-bold text-white shadow-glow-brand'
-                  : 'bg-sand-100/70 text-[#43564F] hover:bg-brand-50 hover:text-brand-700',
+                  : 'bg-sand-100/70 text-[#43564F] hover:bg-brand-50 hover:text-brand-700 dark:bg-white/[0.06] dark:text-[#C9D8D0] dark:hover:bg-white/[0.12] dark:hover:text-brand-200',
               )}
             >
               {fmtTime(t)}
@@ -261,6 +321,7 @@ function Trigger({
   onToggle,
   icon: Icon,
   iconClassName,
+  btnRef,
 }: {
   id?: string;
   display: string | null;
@@ -269,44 +330,40 @@ function Trigger({
   onToggle: () => void;
   icon: LucideIcon;
   iconClassName?: string;
+  btnRef?: RefObject<HTMLButtonElement>;
 }) {
   return (
     <button
       type="button"
+      ref={btnRef}
       id={id}
       aria-expanded={open}
       onClick={onToggle}
       className={cn(
         'input-field relative flex items-center justify-between gap-2 py-3.5 pl-10 pr-10 text-left text-[15px] transition-all duration-200',
-        open && 'border-brand-500 ring-4 ring-brand-100',
+        open && 'border-brand-500 ring-4 ring-brand-100 dark:ring-brand-500/20',
       )}
     >
       <Icon
         aria-hidden
         className={cn(
-          'pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-600',
+          'pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-600 dark:text-brand-300',
           iconClassName,
         )}
       />
-      <span className={cn('truncate', display ? 'text-ink-900' : 'text-[#8A9692]')}>
+      <span className={cn('truncate', display ? 'text-[var(--fg)]' : 'text-[#8A9692] dark:text-[#7E938A]')}>
         {display || placeholder}
       </span>
       <ChevronDown
         aria-hidden
         className={cn(
           'absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A9692] transition-transform duration-300',
-          open && 'rotate-180 text-brand-600',
+          open && 'rotate-180 text-brand-600 dark:text-brand-300',
         )}
       />
     </button>
   );
 }
-
-const panelMotion = {
-  initial: { opacity: 0, y: -8, scale: 0.97 },
-  animate: { opacity: 1, y: 0, scale: 1 },
-  exit: { opacity: 0, y: -8, scale: 0.97 },
-};
 
 /* ------------------------------------------------------------------ */
 /* DateTimePicker (calendar + time slots)                              */
@@ -344,7 +401,7 @@ export function DateTimePicker({
     setCursor({ y: base.y, m: base.m, dir: 1 });
   };
 
-  const { open, setOpen, ref, toggle, reduce } = usePopover(resetDraft);
+  const { open, setOpen, pos, rootRef, btnRef, panelRef, toggle, reduce, mounted } = useAnchoredPopover(resetDraft, 470, 330);
   const min = minKey || todayKey();
 
   const navigate = (dir: number) =>
@@ -359,7 +416,7 @@ export function DateTimePicker({
   };
 
   return (
-    <div ref={ref} className={cn('search-field relative', className)}>
+    <div ref={rootRef} className={cn('search-field relative', className)}>
       <Trigger
         id={id}
         icon={CalendarClock}
@@ -368,60 +425,66 @@ export function DateTimePicker({
         placeholder={placeholder}
         open={open}
         onToggle={toggle}
+        btnRef={btnRef}
       />
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            {...panelMotion}
-            initial={{ ...panelMotion.initial, y: reduce ? 0 : -8 }}
-            exit={{ ...panelMotion.exit, y: reduce ? 0 : -8 }}
-            transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-            role="dialog"
-            aria-label="Choose date and time"
-            className="absolute left-0 top-full z-50 mt-2 w-[min(330px,calc(100vw-2rem))] origin-top-left rounded-2xl border border-[#E3DED2] bg-white p-4 shadow-lift ring-1 ring-black/5"
-          >
-            <CalendarGrid
-              cursor={cursor}
-              selectedKey={draftDay}
-              minKey={min}
-              onNavigate={navigate}
-              onPick={(dk) => { setDraftDay(dk); setCursor((c) => c); }}
-            />
-            <div className="mt-3 border-t border-[#ECEAE5] pt-3">
-              <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-600">
-                <Clock className="h-3.5 w-3.5" aria-hidden /> Time · {fmtTime(draftTime)}
-              </p>
-              <TimeSlots value={draftTime} onPick={setDraftTime} className="max-h-28 pr-1" />
-            </div>
-            <div className="mt-4 flex items-center gap-2">
-              {value && (
+      {mounted && createPortal(
+        <AnimatePresence>
+          {open && pos && (
+            <motion.div
+              ref={panelRef}
+              initial={{ opacity: 0, y: reduce ? 0 : pos.flip ? 8 : -8, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: reduce ? 0 : pos.flip ? 8 : -8, scale: 0.97 }}
+              transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+              style={panelStyle(pos)}
+              role="dialog"
+              aria-label="Choose date and time"
+              className={cn(panelClass, 'p-4')}
+            >
+              <CalendarGrid
+                cursor={cursor}
+                selectedKey={draftDay}
+                minKey={min}
+                onNavigate={navigate}
+                onPick={(dk) => { setDraftDay(dk); setCursor((c) => c); }}
+              />
+              <div className="mt-3 border-t border-[var(--border)] pt-3">
+                <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-600 dark:text-brand-300">
+                  <Clock className="h-3.5 w-3.5" aria-hidden /> Time · {fmtTime(draftTime)}
+                </p>
+                <TimeSlots value={draftTime} onPick={setDraftTime} className="max-h-28 pr-1" />
+              </div>
+              <div className="mt-4 flex items-center gap-2">
+                {value && (
+                  <button
+                    type="button"
+                    onClick={() => { onChange(''); setOpen(false); }}
+                    className="rounded-xl px-3 py-2 text-sm font-medium text-red-600 transition-colors hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-500/10"
+                  >
+                    Clear
+                  </button>
+                )}
+                <span className="flex-1" />
                 <button
                   type="button"
-                  onClick={() => { onChange(''); setOpen(false); }}
-                  className="rounded-xl px-3 py-2 text-sm font-medium text-red-600 transition-colors hover:bg-red-50"
+                  onClick={() => setOpen(false)}
+                  className="rounded-xl border border-[#D8D3C9] bg-transparent px-4 py-2 text-sm font-semibold text-[var(--fg)] transition-all hover:border-brand-300 hover:text-brand-700 active:scale-95 dark:border-white/20 dark:hover:text-brand-200"
                 >
-                  Clear
+                  Cancel
                 </button>
-              )}
-              <span className="flex-1" />
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="rounded-xl border border-[#D8D3C9] bg-white px-4 py-2 text-sm font-semibold text-ink-900 transition-all hover:border-brand-300 hover:text-brand-700 active:scale-95"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={confirm}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-b from-brand-500 to-brand-700 px-4 py-2 text-sm font-semibold text-white shadow-glow-brand transition-all hover:brightness-110 active:scale-95"
-              >
-                <Check className="h-4 w-4" aria-hidden /> Set
-              </button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+                <button
+                  type="button"
+                  onClick={confirm}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-b from-brand-500 to-brand-700 px-4 py-2 text-sm font-semibold text-white shadow-glow-brand transition-all hover:brightness-110 active:scale-95"
+                >
+                  <Check className="h-4 w-4" aria-hidden /> Set
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
     </div>
   );
 }
@@ -457,7 +520,7 @@ export function DatePicker({
     setCursor({ y: base.y, m: base.m, dir: 1 });
   };
 
-  const { open, setOpen, ref, toggle, reduce } = usePopover(resetDraft);
+  const { open, setOpen, pos, rootRef, btnRef, panelRef, toggle, reduce, mounted } = useAnchoredPopover(resetDraft, 390, 300);
   const min = minKey || todayKey();
 
   const navigate = (dir: number) =>
@@ -467,7 +530,7 @@ export function DatePicker({
     });
 
   return (
-    <div ref={ref} className={cn('search-field relative', className)}>
+    <div ref={rootRef} className={cn('search-field relative', className)}>
       <Trigger
         id={id}
         icon={CalendarDays}
@@ -476,39 +539,45 @@ export function DatePicker({
         placeholder={ariaLabel || placeholder}
         open={open}
         onToggle={toggle}
+        btnRef={btnRef}
       />
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            {...panelMotion}
-            initial={{ ...panelMotion.initial, y: reduce ? 0 : -8 }}
-            exit={{ ...panelMotion.exit, y: reduce ? 0 : -8 }}
-            transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-            role="dialog"
-            aria-label="Choose date"
-            className="absolute left-0 top-full z-50 mt-2 w-[min(300px,calc(100vw-2rem))] origin-top-left rounded-2xl border border-[#E3DED2] bg-white p-4 shadow-lift ring-1 ring-black/5"
-          >
-            <CalendarGrid
-              cursor={cursor}
-              selectedKey={value}
-              minKey={min}
-              onNavigate={navigate}
-              onPick={(dk) => { onChange(dk); setOpen(false); }}
-            />
-            {value && (
-              <div className="mt-3 border-t border-[#ECEAE5] pt-3">
-                <button
-                  type="button"
-                  onClick={() => { onChange(''); setOpen(false); }}
-                  className="rounded-xl px-3 py-1.5 text-sm font-medium text-red-600 transition-colors hover:bg-red-50"
-                >
-                  Clear date
-                </button>
-              </div>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {mounted && createPortal(
+        <AnimatePresence>
+          {open && pos && (
+            <motion.div
+              ref={panelRef}
+              initial={{ opacity: 0, y: reduce ? 0 : pos.flip ? 8 : -8, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: reduce ? 0 : pos.flip ? 8 : -8, scale: 0.97 }}
+              transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+              style={panelStyle(pos)}
+              role="dialog"
+              aria-label="Choose date"
+              className={cn(panelClass, 'p-4')}
+            >
+              <CalendarGrid
+                cursor={cursor}
+                selectedKey={value}
+                minKey={min}
+                onNavigate={navigate}
+                onPick={(dk) => { onChange(dk); setOpen(false); }}
+              />
+              {value && (
+                <div className="mt-3 border-t border-[var(--border)] pt-3">
+                  <button
+                    type="button"
+                    onClick={() => { onChange(''); setOpen(false); }}
+                    className="rounded-xl px-3 py-1.5 text-sm font-medium text-red-600 transition-colors hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-500/10"
+                  >
+                    Clear date
+                  </button>
+                </div>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
     </div>
   );
 }
@@ -530,10 +599,10 @@ export function TimePicker({
   id?: string;
   className?: string;
 }) {
-  const { open, setOpen, ref, toggle, reduce } = usePopover(() => undefined);
+  const { open, setOpen, pos, rootRef, btnRef, panelRef, toggle, reduce, mounted } = useAnchoredPopover(() => undefined, 320, 280);
 
   return (
-    <div ref={ref} className={cn('search-field relative', className)}>
+    <div ref={rootRef} className={cn('search-field relative', className)}>
       <Trigger
         id={id}
         icon={Clock}
@@ -541,26 +610,32 @@ export function TimePicker({
         placeholder={placeholder}
         open={open}
         onToggle={toggle}
+        btnRef={btnRef}
       />
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            {...panelMotion}
-            initial={{ ...panelMotion.initial, y: reduce ? 0 : -8 }}
-            exit={{ ...panelMotion.exit, y: reduce ? 0 : -8 }}
-            transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-            role="dialog"
-            aria-label="Choose time"
-            className="absolute left-0 top-full z-50 mt-2 w-[min(280px,calc(100vw-2rem))] origin-top-left rounded-2xl border border-[#E3DED2] bg-white p-3 shadow-lift ring-1 ring-black/5"
-          >
-            <TimeSlots
-              value={value}
-              className="max-h-56 pr-1"
-              onPick={(t) => { onChange(t); setOpen(false); }}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {mounted && createPortal(
+        <AnimatePresence>
+          {open && pos && (
+            <motion.div
+              ref={panelRef}
+              initial={{ opacity: 0, y: reduce ? 0 : pos.flip ? 8 : -8, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: reduce ? 0 : pos.flip ? 8 : -8, scale: 0.97 }}
+              transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+              style={panelStyle(pos)}
+              role="dialog"
+              aria-label="Choose time"
+              className={cn(panelClass, 'p-3')}
+            >
+              <TimeSlots
+                value={value}
+                className="max-h-56 pr-1"
+                onPick={(t) => { onChange(t); setOpen(false); }}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
     </div>
   );
 }
