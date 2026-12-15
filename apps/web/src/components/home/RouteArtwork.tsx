@@ -111,14 +111,17 @@ export function RouteArtwork({ from, to }: { from: string; to: string }) {
         </g>
 
         {/* Far ridge + snow caps */}
+        <g className="art-layer-far">
         <path d={far.d} fill="#9DB8A6" opacity="0.6" />
         {far.peaks.slice(0, 4).map(([x, y], i) => (
           <path key={i} d={`M${x - 7} ${y + 9} L${x} ${y} L${x + 7} ${y + 9} L${x + 2} ${y + 6} L${x - 2} ${y + 8} Z`} fill="#FDFEFB" opacity="0.95" />
         ))}
 
+        </g>
         {/* Mid ridge */}
-        <path d={mid.d} fill="#6E8F7C" opacity="0.85" />
+        <path className="art-layer-mid" d={mid.d} fill="#6E8F7C" opacity="0.85" />
 
+        <g className="art-layer-near">
         {/* Near meadow */}
         <path d="M0 158 C70 146 130 162 200 152 C270 142 330 158 400 148 V200 H0 Z" fill={`url(#${gid}-near)`} />
 
@@ -153,6 +156,7 @@ export function RouteArtwork({ from, to }: { from: string; to: string }) {
         <g transform="translate(380 146)">
           <circle r="7" fill="#F2A93B" />
           <circle r="3" fill="#fff" />
+        </g>
         </g>
       </svg>
 

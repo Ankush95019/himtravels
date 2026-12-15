@@ -31,7 +31,7 @@ interface AnchorPos {
   top?: number;
   bottom?: number;
   left: number;
-  width: number;
+  minWidth: number;
   flip: boolean;
 }
 
@@ -78,14 +78,14 @@ export function Select({
       if (!r) return;
       const vw = window.innerWidth;
       const vh = window.innerHeight;
-      const w = Math.min(Math.max(r.width, size === 'sm' ? 170 : r.width), vw - 16);
-      const left = Math.max(8, Math.min(r.left, vw - 8 - w));
+      const minW = Math.min(Math.max(r.width, size === 'sm' ? 170 : r.width), vw - 16);
+      const left = Math.max(8, Math.min(r.left, vw - 8 - minW));
       const needed = 300;
       const flip = vh - r.bottom < needed && r.top > vh - r.bottom;
       setPos(
         flip
-          ? { bottom: vh - r.top + 8, left, width: w, flip }
-          : { top: r.bottom + 8, left, width: w, flip },
+          ? { bottom: vh - r.top + 8, left, minWidth: minW, flip }
+          : { top: r.bottom + 8, left, minWidth: minW, flip },
       );
     };
     update();
@@ -118,6 +118,21 @@ export function Select({
       document.removeEventListener('touchstart', onDown);
     };
   }, [open]);
+
+  // Panel width is content-driven (max-content); if it would overflow
+  // the right edge, shift it left so the full text stays readable.
+  useEffect(() => {
+    if (!open || !pos) return;
+    const panel = panelRef.current;
+    if (!panel) return;
+    const vw = window.innerWidth;
+    const pw = panel.offsetWidth;
+    const maxLeft = vw - 8 - pw;
+    if (pos.left > maxLeft) {
+      setPos((p) => (p ? { ...p, left: Math.max(8, maxLeft) } : p));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, pos?.top, pos?.bottom]);
 
   useEffect(() => {
     if (open && highlight >= 0) {
@@ -194,7 +209,7 @@ export function Select({
           disabled && 'cursor-not-allowed opacity-60',
         )}
       >
-        <span className={cn('truncate', selected ? 'text-[var(--fg)]' : 'text-[#8A9692] dark:text-[#7E938A]')}>
+        <span title={selected ? selected.label : undefined} className={cn('truncate', selected ? 'text-[var(--fg)]' : 'text-[#8A9692] dark:text-[#7E938A]')}>
           {selected ? selected.label : placeholder}
         </span>
         <ChevronDown
@@ -222,7 +237,9 @@ export function Select({
                 top: pos.top,
                 bottom: pos.bottom,
                 left: pos.left,
-                width: pos.width,
+                width: 'max-content',
+                minWidth: pos.minWidth,
+                maxWidth: 'calc(100vw - 16px)',
                 zIndex: 130,
                 transformOrigin: pos.flip ? 'bottom left' : 'top left',
               }}
@@ -258,7 +275,7 @@ export function Select({
                             : 'text-[var(--fg)]',
                         )}
                       >
-                        <span className="flex-1 truncate">{opt.label}</span>
+                        <span className="flex-1 break-words leading-snug">{opt.label}</span>
                         {isSelected && <Check className="h-4 w-4 flex-none text-brand-600 dark:text-brand-300" aria-hidden />}
                       </button>
                     </div>
