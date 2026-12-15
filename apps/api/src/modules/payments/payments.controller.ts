@@ -12,13 +12,11 @@ export class PaymentsController {
     return { onlineEnabled: this.paymentsService.isRazorpayConfigured, mode: this.paymentsService.isRazorpayConfigured ? 'razorpay' : 'mock' };
   }
 
-  @Public()
   @Post('order')
   createOrder(@Body() body: { bookingId: string; bookingNumber: string; amountPaise: number; customer: { name: string; phone: string; email?: string } }) {
     return this.paymentsService.createOrder(body);
   }
 
-  @Public()
   @Post('confirm')
   confirm(@Body() body: { orderId: string; paymentId: string; signature?: string }) {
     const result = this.paymentsService.confirmPayment(body);

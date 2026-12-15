@@ -5,6 +5,7 @@ import { Footer } from '@/components/layout/Footer';
 import { LanguageProvider } from '@/lib/i18n';
 import { MobileCtaBar } from '@/components/ui/MobileCtaBar';
 import { ToastProvider } from '@/lib/toast';
+import { ScrollProgress } from '@/components/ui/ScrollProgress';
 import { MaintenanceGate } from '@/components/layout/MaintenanceGate';
 
 // Fonts: system stacks defined in globals.css (--font-sans / --font-display).
@@ -51,6 +52,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: `if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))}` }} />
         <LanguageProvider>
           <ToastProvider>
+          <ScrollProgress />
           <Header />
           <main className="min-h-[calc(100vh-80px)]"><MaintenanceGate>{children}</MaintenanceGate></main>
           <Footer />

@@ -86,15 +86,15 @@ async function request<T>(path: string, init: RequestInit = {}, customer = false
 
 export const api = {
   quoteAll: (body: any) => request<any>('/pricing/quote/all', { method: 'POST', body: JSON.stringify(body) }),
-  createBooking: (body: any) => request<any>('/bookings', { method: 'POST', body: JSON.stringify(body) }),
-  createPaymentOrder: (bookingId: string) => request<any>(`/bookings/${bookingId}/create-payment`, { method: 'POST' }),
-  confirmPayment: (bookingId: string, body: any) => request<any>(`/bookings/${bookingId}/confirm-payment`, { method: 'POST', body: JSON.stringify(body) }),
+  createBooking: (body: any) => request<any>('/bookings', { method: 'POST', body: JSON.stringify(body) }, true),
+  createPaymentOrder: (bookingId: string) => request<any>(`/bookings/${bookingId}/create-payment`, { method: 'POST' }, true),
+  confirmPayment: (bookingId: string, body: any) => request<any>(`/bookings/${bookingId}/confirm-payment`, { method: 'POST', body: JSON.stringify(body) }, true),
   confirmCash: (bookingId: string) => request<any>(`/bookings/${bookingId}/confirm-cash`, { method: 'POST' }),
-  getBooking: (bookingId: string) => request<any>(`/bookings/${bookingId}`),
+  getBooking: (bookingId: string) => request<any>(`/bookings/${bookingId}`, {}, true),
   listBookings: () => request<any>('/bookings'),
   listDrivers: () => request<any>('/bookings/drivers'),
   assignDriver: (bookingId: string, body: any) => request<any>(`/bookings/${bookingId}/assign-driver`, { method: 'POST', body: JSON.stringify(body) }),
-  getInvoice: (bookingId: string) => request<any>(`/bookings/${bookingId}/invoice`),
+  getInvoice: (bookingId: string) => request<any>(`/bookings/${bookingId}/invoice`, {}, true),
   requestOtp: (body: any) => request<any>('/auth/otp/request', { method: 'POST', body: JSON.stringify(body) }),
   verifyOtp: (body: any) => request<any>('/auth/otp/verify', { method: 'POST', body: JSON.stringify(body) }),
   // Customer auth: email/password + Google (phone OTP above reuses these)
@@ -114,7 +114,7 @@ export const api = {
   cancelMyBooking: (id: string, reason?: string) =>
     request<any>(`/bookings/${id}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) }, true),
   confirmPayDriver: (id: string) =>
-    request<any>(`/bookings/${id}/confirm-pay-driver`, { method: 'POST' }),
+    request<any>(`/bookings/${id}/confirm-pay-driver`, { method: 'POST' }, true),
   paymentsConfig: () => request<any>('/payments/config'),
   // Admin: customer management
   adminCustomers: () => request<any>('/admin/customers'),
@@ -166,9 +166,9 @@ export const api = {
   updateSettings: (body: any) => request<any>('/admin/settings', { method: 'PATCH', body: JSON.stringify(body) }),
   getTrip: (bookingId: string) => request<any>(`/trips/${bookingId}`),
   tripPing: (bookingId: string, body: any) => request<any>(`/trips/${bookingId}/ping`, { method: 'POST', body: JSON.stringify(body) }),
-  tripSos: (bookingId: string, body: any) => request<any>(`/trips/${bookingId}/sos`, { method: 'POST', body: JSON.stringify(body) }),
+  tripSos: (bookingId: string, body: any) => request<any>(`/trips/${bookingId}/sos`, { method: 'POST', body: JSON.stringify(body) }, true),
   verifyTripOtp: (bookingId: string, kind: string, otp: string) => request<any>(`/trips/${bookingId}/verify-otp`, { method: 'POST', body: JSON.stringify({ kind, otp }) }),
-  tripOtps: (bookingId: string) => request<any>(`/trips/${bookingId}/otps`),
+  tripOtps: (bookingId: string) => request<any>(`/trips/${bookingId}/otps`, {}, true),
   reviews: () => request<any>('/reviews'),
   createReview: (body: any) => request<any>('/reviews', { method: 'POST', body: JSON.stringify(body) }),
   createTicket: (body: any) => request<any>('/support/tickets', { method: 'POST', body: JSON.stringify(body) }),

@@ -224,6 +224,8 @@ body {
 .art-cloud-slow { animation: art-drift 14s ease-in-out infinite alternate-reverse; }
 .art-road-dashes { animation: art-dashmove 1.15s linear infinite; }
 .art-cab { animation: art-bob 1.6s ease-in-out infinite; }
+@keyframes art-spin { to { transform: rotate(360deg); } }
+.art-wheel { transform-box: fill-box; transform-origin: center; animation: art-spin 0.8s linear infinite; }
 
 ::selection { background: #F7C47A; color: #144535; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -321,6 +323,7 @@ a, button, select, input, label { -webkit-tap-highlight-color: transparent; }
 .group:hover .art-layer-mid { transform: translateX(-3.5px); }
 .group:hover .art-layer-near { transform: translateX(5px); }
 .group:hover .art-road-dashes { animation-duration: 0.5s; }
+.group:hover .art-wheel { animation-duration: 0.35s; }
 
 /* Fare price underline that draws in on card hover */
 .fare-underline { position: relative; }

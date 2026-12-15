@@ -1,5 +1,6 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, Req, Inject, Delete } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, Req, Inject, Delete, ForbiddenException, forwardRef } from '@nestjs/common';
 import { PlatformService } from './platform.service';
+import { BookingsService } from '../bookings/bookings.service';
 import { Public, Roles } from '../../common/auth';
 import { AuditService } from '../../common/audit';
 import { tripOtpForBooking } from './platform.engine';
@@ -9,7 +10,16 @@ export class PlatformController {
   constructor(
     @Inject(PlatformService) private readonly svc: PlatformService,
     @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(forwardRef(() => BookingsService)) private readonly bookings: BookingsService,
   ) {}
+
+  private assertSameCustomerPhone(phone: string, user: any) {
+    if (user?.role === 'ADMIN' || user?.role === 'OPS') return;
+    const clean = (value: string) => String(value || '').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
+    if (!clean(phone) || clean(phone) !== clean(user?.phone || '')) {
+      throw new ForbiddenException('This information is only available to the account owner.');
+    }
+  }
 
   // Road & weather board
   @Public() @Get('road-alerts') roadAlerts() { return this.svc.listRoadAlerts(); }
@@ -35,11 +45,11 @@ export class PlatformController {
   @Roles('ADMIN', 'OPS') @Post('platform/dispatch/suggestions') suggestions(@Body() b: any) { return this.svc.dispatchSuggestions(b?.drivers, b?.opts); }
 
   // Live trips
-  @Public() @Get('trips/:bookingId') trip(@Param('bookingId') id: string) { return this.svc.getTrip(id); }
-  @Public() @Post('trips/:bookingId/ping') ping(@Param('bookingId') id: string, @Body() b: any) { return this.svc.addPing(id, b); }
-  @Public() @Post('trips/:bookingId/sos') sos(@Param('bookingId') id: string, @Body() b: any) { return this.svc.sos(id, b); }
-  @Public() @Post('trips/:bookingId/verify-otp') verifyOtp(@Param('bookingId') id: string, @Body() b: any) { return this.svc.verifyTripOtp(id, b?.kind === 'END' ? 'END' : 'START', b?.otp || ''); }
-  @Public() @Get('trips/:bookingId/otps') otps(@Param('bookingId') id: string) { return { data: { startOtp: tripOtpForBooking(id, 'START'), endOtp: tripOtpForBooking(id, 'END') } }; }
+  @Get('trips/:bookingId') async trip(@Param('bookingId') id: string, @Req() r: any) { await this.bookings.assertBookingAccess(id, r.user); return this.svc.getTrip(id); }
+  @Post('trips/:bookingId/ping') async ping(@Param('bookingId') id: string, @Body() b: any, @Req() r: any) { await this.bookings.assertBookingAccess(id, r.user); return this.svc.addPing(id, b); }
+  @Post('trips/:bookingId/sos') async sos(@Param('bookingId') id: string, @Body() b: any, @Req() r: any) { await this.bookings.assertBookingAccess(id, r.user); return this.svc.sos(id, b); }
+  @Post('trips/:bookingId/verify-otp') async verifyOtp(@Param('bookingId') id: string, @Body() b: any, @Req() r: any) { await this.bookings.assertBookingAccess(id, r.user); return this.svc.verifyTripOtp(id, b?.kind === 'END' ? 'END' : 'START', b?.otp || ''); }
+  @Get('trips/:bookingId/otps') async otps(@Param('bookingId') id: string, @Req() r: any) { await this.bookings.assertBookingAccess(id, r.user); return { data: { startOtp: tripOtpForBooking(id, 'START'), endOtp: tripOtpForBooking(id, 'END') } }; }
 
   // Reviews (verified trips only)
   @Public() @Get('reviews') reviews() { return this.svc.listReviews(); }
@@ -51,19 +61,19 @@ export class PlatformController {
   @Roles('ADMIN', 'OPS') @Patch('support/tickets/:id') async updateTicket(@Param('id') id: string, @Body() b: any, @Req() r: any) { const out = this.svc.updateTicket(id, b); this.audit.record({ actorId: r.user?.sub, actorPhone: r.user?.phone, actorRole: r.user?.role, action: 'TICKET_UPDATE', resourceType: 'support_ticket', resourceId: id, meta: b }); return out; }
 
   // Wallet + payouts
-  @Public() @Get('wallet/:phone') wallet(@Param('phone') p: string) { return this.svc.getWallet(p); }
+  @Get('wallet/:phone') wallet(@Param('phone') p: string, @Req() r: any) { this.assertSameCustomerPhone(p, r.user); return this.svc.getWallet(p); }
   @Roles('ADMIN', 'OPS') @Post('wallet/credit') credit(@Body() b: any) { return this.svc.creditWallet(b?.phone, Number(b?.amountPaise || 0), b?.reason || 'adjustment'); }
   @Roles('ADMIN', 'OPS') @Get('payouts') payouts() { return this.svc.listPayouts(); }
 
   // Driver KYC / onboarding documents
-  @Public() @Get('driver/kyc/:driverId') driverKyc(@Param('driverId') id: string) { return this.svc.getDriverKyc(id); }
-  @Public() @Post('driver/kyc/:driverId/documents') async submitKyc(@Param('driverId') id: string, @Body() b: any, @Req() r: any) { const out = this.svc.submitDriverKyc(id, b); this.audit.record({ actorId: r.user?.sub, actorPhone: r.user?.phone, actorRole: r.user?.role, action: 'DRIVER_KYC_SUBMIT', resourceType: 'driver_kyc', resourceId: id, meta: { docType: b?.docType } }); return out; }
+  @Roles('ADMIN', 'OPS') @Get('driver/kyc/:driverId') driverKyc(@Param('driverId') id: string) { return this.svc.getDriverKyc(id); }
+  @Roles('ADMIN', 'OPS') @Post('driver/kyc/:driverId/documents') async submitKyc(@Param('driverId') id: string, @Body() b: any, @Req() r: any) { const out = this.svc.submitDriverKyc(id, b); this.audit.record({ actorId: r.user?.sub, actorPhone: r.user?.phone, actorRole: r.user?.role, action: 'DRIVER_KYC_SUBMIT', resourceType: 'driver_kyc', resourceId: id, meta: { docType: b?.docType } }); return out; }
   @Roles('ADMIN', 'OPS') @Get('admin/driver-kyc') adminKycList() { return this.svc.listDriverKyc(); }
   @Roles('ADMIN', 'OPS') @Patch('admin/driver-kyc/:driverId/:docType') async reviewKyc(@Param('driverId') id: string, @Param('docType') docType: string, @Body() b: any, @Req() r: any) { const out = this.svc.reviewDriverKyc(id, docType, b); this.audit.record({ actorId: r.user?.sub, actorPhone: r.user?.phone, actorRole: r.user?.role, action: 'DRIVER_KYC_REVIEW', resourceType: 'driver_kyc', resourceId: `${id}:${docType}`, meta: b }); return out; }
 
   // Referrals (Phase 4 growth)
-  @Public() @Post('referrals/code') referralCode(@Body() b: any) { return this.svc.getReferralCode(b?.phone); }
-  @Public() @Post('referrals/apply') applyReferral(@Body() b: any) { return this.svc.applyReferral(b?.phone, b?.code); }
-  @Public() @Get('referrals/:phone') referralStats(@Param('phone') p: string) { return this.svc.getReferralStats(p); }
+  @Post('referrals/code') referralCode(@Body() b: any, @Req() r: any) { this.assertSameCustomerPhone(b?.phone, r.user); return this.svc.getReferralCode(b?.phone); }
+  @Post('referrals/apply') applyReferral(@Body() b: any, @Req() r: any) { this.assertSameCustomerPhone(b?.phone, r.user); return this.svc.applyReferral(b?.phone, b?.code); }
+  @Get('referrals/:phone') referralStats(@Param('phone') p: string, @Req() r: any) { this.assertSameCustomerPhone(p, r.user); return this.svc.getReferralStats(p); }
   @Roles('ADMIN', 'OPS') @Get('admin/referrals') adminReferrals() { return this.svc.listReferrals(); }
 }

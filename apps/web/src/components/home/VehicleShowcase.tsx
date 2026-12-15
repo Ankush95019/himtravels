@@ -44,7 +44,7 @@ export function VehicleShowcase() {
                 className="card group flex h-full flex-col overflow-hidden transition-all duration-300 hover:shadow-lift hover:border-brand-200/80"
                 style={{ transformStyle: 'preserve-3d' }}
               >
-                <div className="relative flex h-44 items-center justify-center overflow-hidden bg-gradient-to-b from-[#F0F7F4] via-[#EDF4F1] to-[#E6EEEA] px-4">
+                <div className="relative h-48 overflow-hidden bg-gradient-to-b from-[#F0F7F4] to-[#E6EEEA]">
                   <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_120%,rgba(31,92,69,0.14),transparent_60%)]" />
                   <div className="absolute -right-6 -top-6 h-24 w-24 rounded-full bg-saffron-200/20 blur-2xl transition-opacity duration-300 group-hover:opacity-100 opacity-60" />
                   <div className="absolute top-3 left-3 z-10">
@@ -54,9 +54,12 @@ export function VehicleShowcase() {
                       </span>
                     )}
                   </div>
-                  <div className="transition-transform duration-500 group-hover:scale-[1.06] group-hover:-translate-y-1.5">
-                    <VehicleIllustration slug={v.slug} />
-                  </div>
+                  <img
+                    src={v.image}
+                    alt={`${v.name} — photo`}
+                    loading="lazy"
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.06]"
+                  />
                 </div>
                 <div className="flex flex-1 flex-col p-5">
                   <h3 className="font-display text-lg font-semibold text-ink-950">{v.name}</h3>
@@ -96,90 +99,5 @@ export function VehicleShowcase() {
         </p>
       </div>
     </section>
-  );
-}
-
-function VehicleIllustration({ slug }: { slug: string }) {
-  // Simple stylised SVG vehicles per category
-  const common = "drop-shadow-[0_8px_12px_rgba(31,92,69,0.12)]";
-  if (slug === 'HATCHBACK') {
-    return (
-      <svg width="160" height="80" viewBox="0 0 160 80" fill="none" className={common} aria-hidden="true">
-        <ellipse cx="80" cy="70" rx="58" ry="6" fill="#1F5C45" fillOpacity="0.08" />
-        <path d="M28 54H18C15.8 54 14 52.2 14 50V44L24 30H70L86 24H112L126 40L130 48V50C130 52.2 128.2 54 126 54H118" fill="#1F5C45"/>
-        <path d="M72 30H28L34 22H68L72 30Z" fill="#D8ECE4"/>
-        <path d="M110 30H76L84 22H104L110 30Z" fill="#D8ECE4"/>
-        <circle cx="42" cy="54" r="10" fill="#2C3F3A"/><circle cx="42" cy="54" r="5" fill="#9FB0AA"/><circle cx="42" cy="54" r="2" fill="#5F716B"/>
-        <circle cx="104" cy="54" r="10" fill="#2C3F3A"/><circle cx="104" cy="54" r="5" fill="#9FB0AA"/><circle cx="104" cy="54" r="2" fill="#5F716B"/>
-        <path d="M122 42H128L126 38H120L122 42Z" fill="#F4D9AD"/>
-        <rect x="130" y="44" width="4" height="6" rx="1" fill="#E8A44A"/>
-      </svg>
-    );
-  }
-  if (slug === 'SEDAN') {
-    return (
-      <svg width="170" height="80" viewBox="0 0 170 80" fill="none" className={common} aria-hidden="true">
-        <ellipse cx="85" cy="70" rx="62" ry="6" fill="#1F5C45" fillOpacity="0.08" />
-        <path d="M26 54H16C13.8 54 12 52.2 12 50V44L22 32H74L96 22H128L142 40L146 48V50C146 52.2 144.2 54 142 54H134" fill="#1F5C45"/>
-        <path d="M76 32H28L36 24H72L76 32Z" fill="#D8ECE4"/>
-        <path d="M124 32H80L92 24H118L124 32Z" fill="#D8ECE4"/>
-        <circle cx="42" cy="54" r="10" fill="#2C3F3A"/><circle cx="42" cy="54" r="5" fill="#9FB0AA"/><circle cx="42" cy="54" r="2" fill="#5F716B"/>
-        <circle cx="120" cy="54" r="10" fill="#2C3F3A"/><circle cx="120" cy="54" r="5" fill="#9FB0AA"/><circle cx="120" cy="54" r="2" fill="#5F716B"/>
-        <path d="M138 42H144L142 38H136L138 42Z" fill="#F4D9AD"/>
-        <rect x="146" y="44" width="4" height="6" rx="1" fill="#E8A44A"/>
-        <line x1="78" y1="24" x2="78" y2="52" stroke="#2C6A55" strokeWidth="1"/>
-      </svg>
-    );
-  }
-  if (slug === 'SUV_ERtIGA') {
-    return (
-      <svg width="170" height="90" viewBox="0 0 170 90" fill="none" className={common} aria-hidden="true">
-        <ellipse cx="85" cy="78" rx="64" ry="6" fill="#1F5C45" fillOpacity="0.08" />
-        <path d="M24 60H16C13.8 60 12 58.2 12 56V44L20 28H78L96 20H134L148 42L150 52V56C150 58.2 148.2 60 146 60H136" fill="#1F5C45"/>
-        <path d="M78 28H24L30 22H74L78 28Z" fill="#D8ECE4"/>
-        <path d="M104 28H82L92 22H100L104 28Z" fill="#D8ECE4"/>
-        <path d="M132 28H108L110 22H126L132 28Z" fill="#D8ECE4"/>
-        <circle cx="42" cy="60" r="11" fill="#2C3F3A"/><circle cx="42" cy="60" r="5.5" fill="#9FB0AA"/><circle cx="42" cy="60" r="2" fill="#5F716B"/>
-        <circle cx="122" cy="60" r="11" fill="#2C3F3A"/><circle cx="122" cy="60" r="5.5" fill="#9FB0AA"/><circle cx="122" cy="60" r="2" fill="#5F716B"/>
-        <path d="M142 46H148L146 42H140L142 46Z" fill="#F4D9AD"/>
-        <rect x="10" y="48" width="5" height="8" rx="1.5" fill="#E8A44A"/>
-        <line x1="80" y1="22" x2="80" y2="58" stroke="#2C6A55" strokeWidth="1"/>
-        <line x1="106" y1="22" x2="106" y2="58" stroke="#2C6A55" strokeWidth="1"/>
-      </svg>
-    );
-  }
-  if (slug === 'SUV_INNOVA_CRYSTA') {
-    return (
-      <svg width="175" height="92" viewBox="0 0 175 92" fill="none" className={common} aria-hidden="true">
-        <ellipse cx="88" cy="80" rx="66" ry="6" fill="#1F5C45" fillOpacity="0.08" />
-        <path d="M22 62H14C11.8 62 10 60.2 10 58V44L18 26H84L104 16H142L156 42L158 54V58C158 60.2 156.2 62 154 62H144" fill="#234F3F"/>
-        <path d="M84 26H24L32 18H80L84 26Z" fill="#D8ECE4"/>
-        <path d="M112 26H88L100 18H108L112 26Z" fill="#D8ECE4"/>
-        <path d="M140 26H116L118 18H134L140 26Z" fill="#D8ECE4"/>
-        <circle cx="44" cy="62" r="12" fill="#2C3F3A"/><circle cx="44" cy="62" r="6" fill="#9FB0AA"/><circle cx="44" cy="62" r="2.5" fill="#5F716B"/>
-        <circle cx="128" cy="62" r="12" fill="#2C3F3A"/><circle cx="128" cy="62" r="6" fill="#9FB0AA"/><circle cx="128" cy="62" r="2.5" fill="#5F716B"/>
-        <path d="M150 46H156L154 42H148L150 46Z" fill="#F4D9AD"/>
-        <rect x="8" y="48" width="5" height="8" rx="1.5" fill="#E8A44A"/>
-        <line x1="86" y1="18" x2="86" y2="60" stroke="#3A7462" strokeWidth="1"/>
-        <line x1="114" y1="18" x2="114" y2="60" stroke="#3A7462" strokeWidth="1"/>
-        <rect x="60" y="10" width="30" height="4" rx="2" fill="#A0ACA8" fillOpacity="0.5" />
-      </svg>
-    );
-  }
-  // Tempo Traveller
-  return (
-    <svg width="180" height="95" viewBox="0 0 180 95" fill="none" className={common} aria-hidden="true">
-      <ellipse cx="90" cy="84" rx="72" ry="6" fill="#1F5C45" fillOpacity="0.08" />
-      <path d="M18 66H12C9.8 66 8 64.2 8 62V30C8 25.6 11.6 22 16 22H120L150 30L160 50V62C160 64.2 158.2 66 156 66H146" fill="#1F5C45"/>
-      <rect x="24" y="28" width="20" height="18" rx="2" fill="#D8ECE4"/>
-      <rect x="50" y="28" width="20" height="18" rx="2" fill="#D8ECE4"/>
-      <rect x="76" y="28" width="20" height="18" rx="2" fill="#D8ECE4"/>
-      <rect x="102" y="28" width="16" height="18" rx="2" fill="#D8ECE4"/>
-      <path d="M126 30H146L154 48H126V30Z" fill="#D8ECE4"/>
-      <circle cx="44" cy="66" r="11" fill="#2C3F3A"/><circle cx="44" cy="66" r="5.5" fill="#9FB0AA"/><circle cx="44" cy="66" r="2" fill="#5F716B"/>
-      <circle cx="132" cy="66" r="11" fill="#2C3F3A"/><circle cx="132" cy="66" r="5.5" fill="#9FB0AA"/><circle cx="132" cy="66" r="2" fill="#5F716B"/>
-      <path d="M152 50H158L156 46H150L152 50Z" fill="#F4D9AD"/>
-      <rect x="6" y="50" width="5" height="8" rx="1.5" fill="#E8A44A"/>
-    </svg>
   );
 }

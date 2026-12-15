@@ -1,6 +1,7 @@
 import { Hero } from '@/components/home/Hero';
 import { TrustBar } from '@/components/home/TrustBar';
 import { PopularRoutes } from '@/components/home/PopularRoutes';
+import { ScrollRoad } from '@/components/ui/ScrollRoad';
 import { WhyGiriCab } from '@/components/home/WhyGiriCab';
 import { VehicleShowcase } from '@/components/home/VehicleShowcase';
 import { HowItWorks } from '@/components/home/HowItWorks';
@@ -18,6 +19,7 @@ export default function HomePage() {
       <RouteTicker />
       <TrustBar />
       <PopularRoutes />
+      <ScrollRoad />
       <WhyGiriCab />
       <VehicleShowcase />
       <RoadStatus />
