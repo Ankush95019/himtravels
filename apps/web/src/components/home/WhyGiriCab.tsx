@@ -13,6 +13,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { Reveal, Stagger, StaggerItem } from '@/components/ui/Reveal';
+import { TiltCard } from '@/components/ui/TiltCard';
 
 const features = [
   {
@@ -88,7 +89,7 @@ export function WhyGiriCab() {
                 </p>
                 <div className="mt-4 flex flex-wrap gap-2">
                   {extras.map((e) => (
-                    <span key={e.label} className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-[11px] font-medium text-[#4D5F59] shadow-sm ring-1 ring-black/5">
+                    <span key={e.label} className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-[11px] font-medium text-[#4D5F59] shadow-sm ring-1 ring-black/5 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-soft hover:text-brand-700">
                       <e.icon className="h-3 w-3 text-brand-600" />
                       {e.label}
                     </span>
@@ -101,14 +102,16 @@ export function WhyGiriCab() {
           <div className="lg:col-span-8">
             <Stagger className="grid gap-4 sm:grid-cols-2">
               {features.map((f) => (
-                <StaggerItem key={f.title}>
-                  <div className="group h-full rounded-2xl border border-[#E8E5DE] bg-sand-50/50 p-5 transition-all duration-300 hover:-translate-y-1 hover:border-brand-200 hover:bg-white hover:shadow-glow-brand">
+                <StaggerItem key={f.title} className="h-full">
+                  <TiltCard className="h-full rounded-2xl" maxTilt={5}>
+                  <div className="group h-full rounded-2xl border border-[#E8E5DE] bg-sand-50/50 p-5 transition-all duration-300 hover:border-brand-200 hover:bg-white hover:shadow-glow-brand">
                     <div className={`inline-flex h-11 w-11 items-center justify-center rounded-xl border ${f.tone} transition-transform duration-300 group-hover:scale-110 group-hover:rotate-[-3deg]`}>
                       <f.icon className="h-5 w-5" />
                     </div>
                     <h3 className="mt-4 text-base font-semibold text-ink-950">{f.title}</h3>
                     <p className="mt-2 text-sm leading-6 text-[#5F716B]">{f.description}</p>
                   </div>
+                  </TiltCard>
                 </StaggerItem>
               ))}
             </Stagger>

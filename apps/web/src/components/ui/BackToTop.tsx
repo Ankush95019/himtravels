@@ -29,7 +29,7 @@ export function BackToTop() {
           whileHover={{ y: -2 }}
           whileTap={{ scale: 0.94 }}
           onClick={() => window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' })}
-          className="fixed bottom-6 right-6 z-50 flex h-11 w-11 items-center justify-center rounded-full bg-brand-700 text-white shadow-lift ring-1 ring-brand-800/30 transition-colors hover:bg-brand-600"
+          className="fixed bottom-6 right-6 z-50 flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-b from-brand-500 to-brand-700 text-white shadow-glow-brand ring-1 ring-brand-800/30 transition-all hover:brightness-110 max-lg:bottom-24 max-lg:right-4"
         >
           <ArrowUp className="h-5 w-5" aria-hidden />
         </motion.button>

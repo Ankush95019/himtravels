@@ -1,10 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { Shield, Clock, Mountain, Star, CheckCircle2, ArrowRight, Sparkles } from 'lucide-react';
+import { Shield, Clock, Mountain, Star, CheckCircle2, ArrowRight, Sparkles, MapPin } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { SearchWidget } from '@/components/search/SearchWidget';
 import { HeroScene } from '@/components/home/HeroScene';
+import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 
 const trustPoints = [
   { icon: Shield, text: 'All-inclusive price lock' },
@@ -99,8 +100,8 @@ export function Hero() {
 
             <div className="mt-7 flex flex-wrap gap-x-5 gap-y-3">
               {trustPoints.map((p) => (
-                <div key={p.text} className="flex items-center gap-2 text-sm font-medium text-[#3E4F4A]">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-100 text-brand-700 shadow-sm">
+                <div key={p.text} className="group flex items-center gap-2 text-sm font-medium text-[#3E4F4A]">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-100 text-brand-700 shadow-sm transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3">
                     <p.icon className="h-3.5 w-3.5" />
                   </span>
                   {p.text}
@@ -134,21 +135,35 @@ export function Hero() {
 
             {/* Quick stats - adds modern credibility strip */}
             <div className="mt-8 grid grid-cols-3 gap-3 max-w-md">
-              {[
-                { value: '200+', label: 'Hill trips served' },
-                { value: '4.8/5', label: 'Average rating' },
-                { value: '24x7', label: 'Human support' },
-              ].map((s) => (
-                <div key={s.label} className="rounded-2xl border border-white/70 bg-white/55 px-3 py-3 backdrop-blur-sm">
-                  <p className="font-display text-lg font-semibold text-ink-950">{s.value}</p>
-                  <p className="mt-0.5 text-[11px] leading-4 text-[#6B7C76]">{s.label}</p>
-                </div>
-              ))}
+              <div className="rounded-2xl border border-white/70 bg-white/55 px-3 py-3 backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-white/80 hover:shadow-soft">
+                <p className="font-display text-lg font-semibold text-ink-950"><AnimatedNumber value={200} suffix="+" /></p>
+                <p className="mt-0.5 text-[11px] leading-4 text-[#6B7C76]">Hill trips served</p>
+              </div>
+              <div className="rounded-2xl border border-white/70 bg-white/55 px-3 py-3 backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-white/80 hover:shadow-soft">
+                <p className="font-display text-lg font-semibold text-ink-950"><AnimatedNumber value={4.8} decimals={1} suffix="/5" /></p>
+                <p className="mt-0.5 text-[11px] leading-4 text-[#6B7C76]">Average rating</p>
+              </div>
+              <div className="rounded-2xl border border-white/70 bg-white/55 px-3 py-3 backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-white/80 hover:shadow-soft">
+                <p className="font-display text-lg font-semibold text-ink-950"><AnimatedNumber value={24} suffix="x7" /></p>
+                <p className="mt-0.5 text-[11px] leading-4 text-[#6B7C76]">Human support</p>
+              </div>
             </div>
           </motion.div>
 
           <motion.div className="lg:col-span-12 xl:col-span-7" {...fade(0.15)}>
             <div className="relative">
+              <div className="animate-float-slow pointer-events-none absolute -left-3 -top-5 z-10 hidden flex items-center gap-2 rounded-2xl border border-white/70 bg-white/80 px-3 py-2 text-xs font-semibold text-ink-900 shadow-lift backdrop-blur-md lg:flex" aria-hidden="true">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-saffron-300 to-saffron-500 text-white shadow-sm"><Star className="h-3.5 w-3.5 fill-current" /></span>
+                4.8/5 traveller rating
+              </div>
+              <div className="animate-float-slow pointer-events-none absolute -top-5 right-8 z-10 hidden flex items-center gap-2 rounded-2xl border border-white/70 bg-white/80 px-3 py-2 text-xs font-semibold text-ink-900 shadow-lift backdrop-blur-md xl:flex" style={{ animationDelay: '1.4s' }} aria-hidden="true">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-sky-300 to-sky-500 text-white shadow-sm"><MapPin className="h-3.5 w-3.5" /></span>
+                Live trip tracking
+              </div>
+              <div className="animate-float-slow pointer-events-none absolute -bottom-5 right-6 z-10 hidden flex items-center gap-2 rounded-2xl border border-white/70 bg-white/80 px-3 py-2 text-xs font-semibold text-ink-900 shadow-lift backdrop-blur-md lg:flex" style={{ animationDelay: '2.4s' }} aria-hidden="true">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-brand-400 to-brand-600 text-white shadow-sm"><Shield className="h-3.5 w-3.5" /></span>
+                Hill-certified drivers
+              </div>
               <div className="absolute -inset-1 rounded-[30px] bg-gradient-to-br from-brand-200/60 via-white/0 to-saffron-200/50 blur-md" aria-hidden="true" />
               <div className="relative rounded-[28px] border border-white/60 bg-white/30 p-2 shadow-[0_20px_60px_rgba(31,92,69,0.10)] backdrop-blur-md sm:p-3">
                 <div className="mb-3 flex items-center justify-between gap-3 px-1">

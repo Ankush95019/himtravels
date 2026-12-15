@@ -8,6 +8,7 @@ import { computeFare } from '@/lib/pricing';
 import { getFareRule } from '@/lib/data';
 import { Reveal, Stagger, StaggerItem } from '@/components/ui/Reveal';
 import { RouteArtwork } from '@/components/home/RouteArtwork';
+import { TiltCard } from '@/components/ui/TiltCard';
 
 export function PopularRoutes() {
   const routes = getPopularRoutes().slice(0, 6);
@@ -59,6 +60,7 @@ export function PopularRoutes() {
 
             return (
               <StaggerItem key={route.id} className="h-full">
+                <TiltCard className="h-full rounded-[inherit]" maxTilt={5}>
                 <Link
                   href={`/routes/${route.slug}`}
                   className="group card flex h-full flex-col overflow-hidden transition-all duration-300 hover:-translate-y-1.5 hover:shadow-lift hover:border-brand-200/80"
@@ -114,6 +116,7 @@ export function PopularRoutes() {
                     </div>
                   </div>
                 </Link>
+                </TiltCard>
               </StaggerItem>
             );
           })}

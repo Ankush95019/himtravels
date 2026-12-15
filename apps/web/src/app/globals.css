@@ -193,6 +193,64 @@ body {
 ::-webkit-scrollbar-track { background: #F1EDE4; }
 ::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #2F8A64, #185640); border-radius: 8px; border: 2px solid #F1EDE4; }
 
+/* --- Motion layer v3: shine sweeps, travelling pulse, blobs, nav --- */
+.btn-accent, .btn-dawn { position: relative; }
+.btn-primary::after, .btn-accent::after, .btn-dawn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 40%, rgba(255,255,255,0.38) 50%, transparent 60%);
+  transform: translateX(-130%);
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+.btn-primary:hover::after, .btn-accent:hover::after, .btn-dawn:hover::after {
+  transform: translateX(130%);
+}
+
+@keyframes travel-x {
+  0% { left: 0%; opacity: 0; }
+  8% { opacity: 1; }
+  92% { opacity: 1; }
+  100% { left: calc(100% - 10px); opacity: 0; }
+}
+.animate-travel-x { animation: travel-x 3.4s linear infinite; }
+
+@keyframes blob {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(14px, -16px) scale(1.07); }
+  66% { transform: translate(-10px, 10px) scale(0.96); }
+}
+.animate-blob { animation: blob 9s ease-in-out infinite; }
+.animation-delay-1000 { animation-delay: 1s; }
+.animation-delay-2000 { animation-delay: 2s; }
+.animation-delay-3000 { animation-delay: 3s; }
+
+/* Desktop nav link animated underline */
+.nav-link { position: relative; }
+.nav-link::after {
+  content: '';
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 5px;
+  height: 2px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #2F8A64, #F2A93B);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.nav-link:hover::after { transform: scaleX(1); }
+
+/* Search field: icon lights up when the field is focused */
+.search-field > svg { transition: color 0.25s ease, transform 0.25s ease; }
+.search-field:focus-within > svg { color: #1E6A50; transform: translateY(-50%) scale(1.15); }
+.search-field:focus-within { transform: translateY(-1px); }
+.search-field { transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
+
+a, button, select, input, label { -webkit-tap-highlight-color: transparent; }
+
 @keyframes marquee {
   from { transform: translateX(0); }
   to { transform: translateX(-50%); }
