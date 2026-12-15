@@ -72,6 +72,11 @@ export function Header() {
   }, []);
 
   const visibleLinks = navLinks.filter((l) => !l.flag || flags === null || flags[l.flag] !== false);
+  // Desktop pill shows only the core routes; everything else lives in
+  // the mobile menu, footer and homepage sections.
+  const primaryLinks = visibleLinks.filter((l) =>
+    ['/routes', '/my-bookings', '/support'].includes(l.href),
+  );
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
   const { scrollYProgress } = useScroll();
@@ -190,10 +195,10 @@ export function Header() {
               : { type: 'spring', stiffness: 300, damping: 32, mass: 0.7 }
           }
           className={cn(
-            'relative mx-auto overflow-hidden rounded-full border backdrop-blur-2xl transition-[max-width,background-color,box-shadow,border-color] duration-500 ease-out',
+            'relative mx-auto rounded-full border backdrop-blur-2xl transition-[max-width,background-color,box-shadow,border-color] duration-500 ease-out',
             scrolled
-              ? 'max-w-5xl border-[#E0D9C8] bg-white/90 shadow-[0_18px_44px_rgba(18,40,32,0.18)] dark:border-white/10 dark:bg-[#0F1F19]/90'
-              : 'max-w-6xl border-white/70 bg-white/75 shadow-[0_12px_34px_rgba(18,40,32,0.11)] dark:border-white/10 dark:bg-[#0F1F19]/75',
+              ? 'max-w-4xl border-[#E0D9C8] bg-white/90 shadow-[0_18px_44px_rgba(18,40,32,0.18)] dark:border-white/10 dark:bg-[#0F1F19]/90'
+              : 'max-w-5xl border-white/70 bg-white/75 shadow-[0_12px_34px_rgba(18,40,32,0.11)] dark:border-white/10 dark:bg-[#0F1F19]/75',
           )}
         >
           {/* brand gradient hairlines */}
@@ -208,7 +213,7 @@ export function Header() {
           />
 
           <div className={cn(
-            'flex items-center justify-between gap-3 px-2.5 transition-[padding] duration-500 ease-out sm:px-3',
+            'flex items-center justify-between gap-3 px-3 transition-[padding] duration-500 ease-out sm:px-3.5',
             scrolled ? 'py-1.5' : 'py-2.5',
           )}>
             {/* Logo — mark + wordmark shrink a touch when scrolled; tagline folds away */}
@@ -236,8 +241,8 @@ export function Header() {
             </Link>
 
             {/* Desktop links with sliding active pill */}
-            <nav className="hidden items-center gap-0.5 lg:flex" aria-label="Primary">
-              {visibleLinks.map((link) => {
+            <nav className="hidden items-center gap-1 lg:flex" aria-label="Primary">
+              {primaryLinks.map((link) => {
                 const active = isActive(link.href);
                 return (
                   <Link
@@ -245,7 +250,7 @@ export function Header() {
                     href={link.href}
                     aria-current={active ? 'page' : undefined}
                     className={cn(
-                      'relative rounded-full px-3.5 py-2 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+                      'relative rounded-full px-4 py-2 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
                       active
                         ? 'text-white'
                         : 'text-[#4D5F59] hover:bg-brand-50 hover:text-brand-700 dark:text-[#B9CBC2] dark:hover:bg-white/[0.07] dark:hover:text-brand-200',
@@ -299,15 +304,22 @@ export function Header() {
               </a>
               <Link
                 href="/search"
-                className="inline-flex items-center gap-2 rounded-full bg-gradient-to-b from-brand-500 to-brand-700 px-5 py-2.5 text-sm font-semibold text-white shadow-glow-brand transition-all duration-200 hover:-translate-y-[1px] hover:brightness-110 active:translate-y-0 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
+                className="btn-accent flex-none rounded-full px-6 py-2.5 shadow-[0_10px_24px_rgba(242,169,59,0.5)]"
               >
                 <MapPin className="h-4 w-4" aria-hidden />
                 {t('book')}
               </Link>
             </div>
 
-            {/* Mobile actions: theme + animated hamburger */}
+            {/* Mobile actions: book + theme + animated hamburger */}
             <div className="flex flex-none items-center gap-2 lg:hidden">
+              <Link
+                href="/search"
+                className="btn-accent rounded-full px-4 py-2 text-xs shadow-[0_6px_16px_rgba(242,169,59,0.45)]"
+              >
+                <MapPin className="h-3.5 w-3.5" aria-hidden />
+                {t('book')}
+              </Link>
               <motion.button
                 type="button"
                 onClick={toggleDark}
@@ -426,7 +438,7 @@ export function Header() {
                   <Link
                     href="/search"
                     onClick={() => setOpen(false)}
-                    className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-b from-brand-500 to-brand-700 px-5 py-3 text-sm font-semibold text-white shadow-glow-brand transition-all duration-200 hover:brightness-110 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
+                    className="btn-accent mt-2 w-full justify-center rounded-full py-3 shadow-[0_10px_24px_rgba(242,169,59,0.45)]"
                   >
                     <MapPin className="h-4 w-4" aria-hidden />
                     Book a cab
