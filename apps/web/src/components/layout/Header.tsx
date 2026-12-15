@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Phone, MapPin, ChevronRight, Moon, Sun, Globe, Megaphone, X,
   Route as RouteIcon, BadgePercent, CloudSun, Users, HeartPulse, TicketCheck, LifeBuoy,
@@ -23,6 +23,16 @@ const navLinks: { href: string; key: string; flag?: string; icon: typeof RouteIc
   { href: '/support', key: 'support', icon: LifeBuoy, tone: 'bg-gradient-to-br from-amber-100 to-amber-200/70 text-amber-700 ring-amber-200' },
 ];
 
+/**
+ * Dynamic floating navbar (modern app style):
+ * - detached glass pill that floats over the page with a live blur
+ * - at the top it is wide, tall and soft; scrolled down it compacts
+ *   (narrower, tighter, stronger shadow, tagline collapses away)
+ * - hides while scrolling down, springs back when scrolling up
+ * - active link is a sliding gradient pill (shared layout animation)
+ * - announcement pill collapses away once scrolling starts
+ * - mobile menu opens as a detached floating card under the pill
+ */
 export function Header() {
   const [open, setOpen] = useState(false);
   const [flags, setFlags] = useState<Record<string, boolean> | null>(null);
@@ -69,13 +79,27 @@ export function Header() {
   const { lang, setLang, t } = useLang();
   const [dark, setDark] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const [focusWithin, setFocusWithin] = useState(false);
+  const lastY = useRef(0);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8);
+    const onScroll = () => {
+      const y = window.scrollY;
+      setScrolled(y > 8);
+      if (reduce || open || focusWithin) {
+        setHidden(false);
+      } else if (y > 160 && y > lastY.current + 5) {
+        setHidden(true);
+      } else if (y < lastY.current - 5 || y <= 160) {
+        setHidden(false);
+      }
+      lastY.current = y;
+    };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+  }, [open, reduce, focusWithin]);
 
   useEffect(() => { const v = localStorage.getItem('giricab_theme') === 'dark'; setDark(v); document.documentElement.classList.toggle('dark', v); }, []);
   const toggleDark = () => { const v = !dark; setDark(v); document.documentElement.classList.toggle('dark', v); try { localStorage.setItem('giricab_theme', v ? 'dark' : 'light'); } catch {} };
@@ -108,235 +132,312 @@ export function Header() {
     exit: { opacity: 0, x: -10, transition: { duration: 0.12 } },
   };
 
+  const showAnnounce = announce !== null && !annDismissed;
+
   return (
-    <>
-      {announce && !annDismissed && (
-        <div className="relative z-40 bg-gradient-to-r from-brand-800 via-brand-700 to-brand-800 px-4 py-2 text-center text-[13px] font-medium text-white shadow-sm">
-          <p className="mx-auto flex max-w-4xl items-center justify-center gap-2 pr-6">
-            <Megaphone className="h-4 w-4 flex-none text-saffron-300" aria-hidden />
-            <span className="line-clamp-2">{announce}</span>
-          </p>
-          <button
-            type="button"
-            aria-label="Dismiss announcement"
-            onClick={() => {
-              setAnnDismissed(true);
-              try { localStorage.setItem(`giricab_ann_${announce}`, '1'); } catch { /* ignore */ }
-            }}
-            className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-white/80 transition hover:bg-white/15 hover:text-white"
-          >
-            <X className="h-4 w-4" aria-hidden />
-          </button>
-        </div>
-      )}
-    <header className={cn(
-      'sticky top-0 z-50 border-b border-[#E8E3DA]/80 bg-[#FCFAF7]/90 backdrop-blur-xl transition-shadow duration-300 dark:border-white/10 dark:bg-[#0E1714]/90',
-      scrolled && 'shadow-[0_10px_36px_rgba(18,40,32,0.10)]',
-    )}>
-      <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-brand-600 via-saffron-400 to-coral-400" />
-      <motion.div
-        aria-hidden="true"
-        className="absolute inset-x-0 bottom-0 h-[2px] origin-left bg-gradient-to-r from-brand-500 via-saffron-400 to-coral-400"
-        style={{ scaleX: progress }}
-      />
-      <div className={cn(
-        'container-page flex items-center justify-between gap-4 transition-[height] duration-300 ease-out',
-        scrolled ? 'h-16' : 'h-[72px]',
-      )}>
-        <Link href="/" className="group flex items-center gap-2.5" aria-label="GiriCab home">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-soft transition-all duration-300 group-hover:-rotate-3 group-hover:scale-105 group-hover:shadow-glow-brand">
-            <MountainLogo />
-          </div>
-          <div className="flex flex-col leading-none">
-            <span className="font-display text-[22px] font-semibold tracking-tight text-brand-800 dark:text-brand-100">
-              Giri<span className="text-saffron-500">Cab</span>
-            </span>
-            <span className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-[#6B7C76] dark:text-[#8FA79B]">
-              Hill rides, done right
-            </span>
-          </div>
-        </Link>
-
-        <nav className="hidden items-center gap-1 lg:flex" aria-label="Primary">
-          {visibleLinks.map((link) => {
-            const active = isActive(link.href);
-            return (
-              <Link
-                key={link.href}
-                href={link.href}
-                aria-current={active ? 'page' : undefined}
-                className={cn(
-                  'nav-link rounded-lg px-3.5 py-2 text-sm font-medium transition-all duration-200 hover:bg-brand-50 dark:hover:bg-white/[0.07]',
-                  active ? 'text-brand-700 dark:text-brand-300' : 'text-[#4D5F59] hover:text-brand-700 dark:text-[#B9CBC2] dark:hover:text-brand-200',
-                )}
-              >
-                {t(link.key)}
-                {active && (
-                  <motion.span
-                    layoutId="nav-active-underline"
-                    aria-hidden="true"
-                    className="absolute inset-x-3.5 bottom-[5px] h-[2px] rounded-full bg-gradient-to-r from-brand-500 to-saffron-400"
-                    transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                  />
-                )}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="hidden items-center gap-3 lg:flex">
-          <label className="sr-only" htmlFor="lang-select">Language</label>
-          <Globe className="h-4 w-4 text-[#6B7C76] dark:text-[#8FA79B]" aria-hidden />
-          <Select id="lang-select" ariaLabel="Language" size="sm" value={lang} onChange={(v) => setLang(v as Lang)} options={[{ value: 'en', label: 'EN' }, { value: 'hi', label: 'हिंदी' }, { value: 'pa', label: 'ਪੰਜਾਬੀ' }]} className="w-auto flex-none" />
-          <motion.button
-            type="button"
-            onClick={toggleDark}
-            whileTap={{ scale: 0.9 }}
-            aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E8E3DA] bg-white text-[#4D5F59] transition-colors hover:border-brand-300 hover:text-brand-700 dark:border-white/15 dark:bg-white/5 dark:text-[#C9D8D0] dark:hover:text-brand-200"
-          >
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.span
-                key={dark ? 'sun' : 'moon'}
-                initial={{ rotate: reduce ? 0 : -70, opacity: 0, scale: 0.5 }}
-                animate={{ rotate: 0, opacity: 1, scale: 1 }}
-                exit={{ rotate: reduce ? 0 : 70, opacity: 0, scale: 0.5 }}
-                transition={{ type: 'spring', stiffness: 320, damping: 22 }}
-                className="flex"
-              >
-                {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-              </motion.span>
-            </AnimatePresence>
-          </motion.button>
-          <a
-            href={`tel:${supportPhone.replace(/[^+\d]/g, '')}`}
-            className="group flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-medium text-[#4D5F59] transition-colors hover:text-brand-700 dark:text-[#B9CBC2] dark:hover:text-brand-200"
-          >
-            <Phone className="h-4 w-4 text-brand-600 transition-transform duration-300 group-hover:-rotate-12 group-hover:scale-110" aria-hidden />
-            <span className="hidden xl:inline">{supportPhone}</span>
-          </a>
-          <Link href="/search" className="btn-primary">
-            <MapPin className="h-4 w-4" aria-hidden />
-            {t('book')}
-          </Link>
-        </div>
-
-        {/* Animated hamburger: three lines morph into an X */}
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.92 }}
-          className={cn(
-            'inline-flex h-10 w-10 items-center justify-center rounded-xl border shadow-sm transition-all duration-300 lg:hidden',
-            open
-              ? 'border-brand-600 bg-brand-600 text-white shadow-glow-brand'
-              : 'border-[#D8D3C9] bg-white text-ink-900 hover:border-brand-300 hover:text-brand-700 dark:border-white/15 dark:bg-white/5 dark:text-white dark:hover:text-brand-200',
-          )}
-          aria-label={open ? 'Close menu' : 'Open menu'}
-          aria-expanded={open}
-          aria-controls="mobile-menu"
-          onClick={() => setOpen((v) => !v)}
-        >
-          <span className="relative block h-5 w-5" aria-hidden="true">
-            <span className={cn(
-              'absolute left-0 h-[2px] w-5 rounded-full bg-current transition-all duration-300 ease-out',
-              open ? 'top-[9px] rotate-45' : 'top-[3px]',
-            )} />
-            <span className={cn(
-              'absolute left-0 top-[9px] h-[2px] w-5 rounded-full bg-current transition-all duration-300 ease-out',
-              open ? '-translate-x-2 scale-x-0 opacity-0' : 'opacity-100',
-            )} />
-            <span className={cn(
-              'absolute left-0 h-[2px] w-5 rounded-full bg-current transition-all duration-300 ease-out',
-              open ? 'top-[9px] -rotate-45' : 'top-[15px]',
-            )} />
-          </span>
-        </motion.button>
-      </div>
-
-      {/* Mobile menu: spring height + staggered links */}
-      <AnimatePresence>
-        {open && (
+    <div
+      className="sticky top-0 z-50"
+      onFocus={() => setFocusWithin(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocusWithin(false);
+      }}
+    >
+      <div
+        className={cn(
+          'relative px-3 transition-[padding] duration-500 ease-out sm:px-5',
+          scrolled ? 'pb-2 pt-2' : 'pb-3 pt-3 sm:pt-3.5',
+        )}
+      >
+        {/* Announcement pill — collapses away as soon as the page scrolls */}
+        {showAnnounce && (
           <motion.div
-            id="mobile-menu"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: reduce ? 0.01 : 0.38, ease: [0.22, 1, 0.36, 1] }}
-            className="overflow-hidden border-t border-[#E6E2DA] bg-gradient-to-b from-[#FFF9F1] to-[#FBFAF7] shadow-[0_24px_50px_rgba(18,40,32,0.12)] lg:hidden dark:border-white/10 dark:from-[#15231E] dark:to-[#0E1714]"
+            aria-hidden={scrolled}
+            animate={{
+              height: scrolled ? 0 : 'auto',
+              opacity: scrolled ? 0 : 1,
+              marginBottom: scrolled ? 0 : 8,
+            }}
+            initial={false}
+            transition={{ duration: reduce ? 0.01 : 0.45, ease: [0.22, 1, 0.36, 1] }}
+            className="overflow-hidden"
           >
-            <motion.nav
-              className="container-page flex max-h-[calc(100dvh-72px)] flex-col gap-1 overflow-y-auto py-4"
-              aria-label="Mobile"
-              variants={panelList}
-              initial="hidden"
-              animate="show"
-              exit="exit"
-            >
+            <div className="relative mx-auto flex max-w-6xl items-center justify-center gap-2 rounded-full bg-gradient-to-r from-brand-800 via-brand-700 to-brand-800 py-1.5 pl-4 pr-10 text-[12.5px] font-medium text-white shadow-soft">
+              <Megaphone className="h-4 w-4 flex-none text-saffron-300" aria-hidden />
+              <span className="line-clamp-1 text-center">{announce}</span>
+              <button
+                type="button"
+                tabIndex={scrolled ? -1 : 0}
+                aria-label="Dismiss announcement"
+                onClick={() => {
+                  setAnnDismissed(true);
+                  try { localStorage.setItem(`giricab_ann_${announce}`, '1'); } catch { /* ignore */ }
+                }}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-white/80 transition hover:bg-white/15 hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden />
+              </button>
+            </div>
+          </motion.div>
+        )}
+
+        {/* Floating nav pill */}
+        <motion.header
+          initial={{ y: reduce ? 0 : -72, opacity: 0 }}
+          animate={{ y: hidden ? '-150%' : '0%', opacity: hidden ? 0 : 1 }}
+          transition={
+            reduce
+              ? { duration: 0.01 }
+              : { type: 'spring', stiffness: 300, damping: 32, mass: 0.7 }
+          }
+          className={cn(
+            'relative mx-auto overflow-hidden rounded-full border backdrop-blur-2xl transition-[max-width,background-color,box-shadow,border-color] duration-500 ease-out',
+            scrolled
+              ? 'max-w-5xl border-[#E0D9C8] bg-white/90 shadow-[0_18px_44px_rgba(18,40,32,0.18)] dark:border-white/10 dark:bg-[#0F1F19]/90'
+              : 'max-w-6xl border-white/70 bg-white/75 shadow-[0_12px_34px_rgba(18,40,32,0.11)] dark:border-white/10 dark:bg-[#0F1F19]/75',
+          )}
+        >
+          {/* brand gradient hairlines */}
+          <span aria-hidden="true" className={cn(
+            'pointer-events-none absolute inset-x-10 top-0 h-[2px] rounded-full bg-gradient-to-r from-brand-500 via-saffron-400 to-coral-400 transition-opacity duration-500',
+            scrolled ? 'opacity-70' : 'opacity-100',
+          )} />
+          <motion.span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-8 bottom-0 h-[2px] origin-left rounded-full bg-gradient-to-r from-brand-500 via-saffron-400 to-coral-400"
+            style={{ scaleX: progress }}
+          />
+
+          <div className={cn(
+            'flex items-center justify-between gap-3 px-2.5 transition-[padding] duration-500 ease-out sm:px-3',
+            scrolled ? 'py-1.5' : 'py-2.5',
+          )}>
+            {/* Logo — mark + wordmark shrink a touch when scrolled; tagline folds away */}
+            <Link href="/" className="group flex flex-none items-center gap-2.5" aria-label="GiriCab home">
+              <div className={cn(
+                'flex items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-soft transition-all duration-500 group-hover:-rotate-3 group-hover:scale-105 group-hover:shadow-glow-brand',
+                scrolled ? 'h-9 w-9' : 'h-10 w-10',
+              )}>
+                <MountainLogo />
+              </div>
+              <div className="flex flex-col leading-none">
+                <span className={cn(
+                  'font-display font-semibold tracking-tight text-brand-800 transition-all duration-500 dark:text-brand-100',
+                  scrolled ? 'text-[19px]' : 'text-[22px]',
+                )}>
+                  Giri<span className="text-saffron-500">Cab</span>
+                </span>
+                <span aria-hidden={scrolled} className={cn(
+                  'overflow-hidden whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.22em] text-[#6B7C76] transition-all duration-500 dark:text-[#8FA79B]',
+                  scrolled ? 'mt-0 max-h-0 opacity-0' : 'mt-0.5 max-h-4 opacity-100',
+                )}>
+                  Hill rides, done right
+                </span>
+              </div>
+            </Link>
+
+            {/* Desktop links with sliding active pill */}
+            <nav className="hidden items-center gap-0.5 lg:flex" aria-label="Primary">
               {visibleLinks.map((link) => {
                 const active = isActive(link.href);
-                const Icon = link.icon;
                 return (
-                  <motion.div key={link.href} variants={panelItem}>
-                    <Link
-                      href={link.href}
-                      aria-current={active ? 'page' : undefined}
-                      onClick={() => setOpen(false)}
-                      className={cn(
-                        'group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 active:scale-[0.98]',
-                        active
-                          ? 'bg-brand-50 text-brand-800 ring-1 ring-brand-200 dark:bg-brand-500/15 dark:text-brand-100 dark:ring-brand-400/30'
-                          : 'text-[#3E4F4A] hover:bg-brand-50 hover:text-brand-700 dark:text-[#D7E4DD] dark:hover:bg-white/[0.07] dark:hover:text-brand-100',
-                      )}
-                    >
-                      <span className={cn(
-                        'flex h-10 w-10 flex-none items-center justify-center rounded-xl ring-1 transition-transform duration-300 group-hover:-rotate-3 group-hover:scale-110',
-                        link.tone,
-                      )}>
-                        <Icon className="h-5 w-5" aria-hidden />
-                      </span>
-                      <span className="flex-1">{t(link.key)}</span>
-                      <ChevronRight className="h-4 w-4 text-[#A0ACA8] transition-all duration-300 group-hover:translate-x-1 group-hover:text-brand-600" aria-hidden />
-                    </Link>
-                  </motion.div>
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    aria-current={active ? 'page' : undefined}
+                    className={cn(
+                      'relative rounded-full px-3.5 py-2 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+                      active
+                        ? 'text-white'
+                        : 'text-[#4D5F59] hover:bg-brand-50 hover:text-brand-700 dark:text-[#B9CBC2] dark:hover:bg-white/[0.07] dark:hover:text-brand-200',
+                    )}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="nav-active-pill"
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-full bg-gradient-to-r from-brand-600 to-brand-500 shadow-md shadow-brand-600/30"
+                        transition={{ type: 'spring', stiffness: 480, damping: 38, mass: 0.6 }}
+                      />
+                    )}
+                    <span className="relative z-10">{t(link.key)}</span>
+                  </Link>
                 );
               })}
+            </nav>
 
-              <motion.div variants={panelItem} className="mt-3 border-t border-[#E6E2DA] pt-4 dark:border-white/10">
-                <div className="flex items-center justify-between gap-3 px-1 pb-4">
-                  <div className="flex items-center gap-2">
+            {/* Desktop actions */}
+            <div className="hidden flex-none items-center gap-3 lg:flex">
+              <label className="sr-only" htmlFor="lang-select">Language</label>
+              <Globe className="h-4 w-4 text-[#6B7C76] dark:text-[#8FA79B]" aria-hidden />
+              <Select id="lang-select" ariaLabel="Language" size="sm" value={lang} onChange={(v) => setLang(v as Lang)} options={[{ value: 'en', label: 'EN' }, { value: 'hi', label: 'हिंदी' }, { value: 'pa', label: 'ਪੰਜਾਬੀ' }]} className="w-auto flex-none" />
+              <motion.button
+                type="button"
+                onClick={toggleDark}
+                whileTap={{ scale: 0.9 }}
+                aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E8E3DA] bg-white text-[#4D5F59] transition-colors hover:border-brand-300 hover:text-brand-700 dark:border-white/15 dark:bg-white/5 dark:text-[#C9D8D0] dark:hover:text-brand-200"
+              >
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.span
+                    key={dark ? 'sun' : 'moon'}
+                    initial={{ rotate: reduce ? 0 : -70, opacity: 0, scale: 0.5 }}
+                    animate={{ rotate: 0, opacity: 1, scale: 1 }}
+                    exit={{ rotate: reduce ? 0 : 70, opacity: 0, scale: 0.5 }}
+                    transition={{ type: 'spring', stiffness: 320, damping: 22 }}
+                    className="flex"
+                  >
+                    {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                  </motion.span>
+                </AnimatePresence>
+              </motion.button>
+              <a
+                href={`tel:${supportPhone.replace(/[^+\d]/g, '')}`}
+                className="group hidden items-center gap-2 rounded-full px-2 py-2 text-sm font-medium text-[#4D5F59] transition-colors hover:text-brand-700 xl:flex dark:text-[#B9CBC2] dark:hover:text-brand-200"
+              >
+                <Phone className="h-4 w-4 text-brand-600 transition-transform duration-300 group-hover:-rotate-12 group-hover:scale-110" aria-hidden />
+                <span>{supportPhone}</span>
+              </a>
+              <Link
+                href="/search"
+                className="inline-flex items-center gap-2 rounded-full bg-gradient-to-b from-brand-500 to-brand-700 px-5 py-2.5 text-sm font-semibold text-white shadow-glow-brand transition-all duration-200 hover:-translate-y-[1px] hover:brightness-110 active:translate-y-0 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
+              >
+                <MapPin className="h-4 w-4" aria-hidden />
+                {t('book')}
+              </Link>
+            </div>
+
+            {/* Mobile actions: theme + animated hamburger */}
+            <div className="flex flex-none items-center gap-2 lg:hidden">
+              <motion.button
+                type="button"
+                onClick={toggleDark}
+                whileTap={{ scale: 0.9 }}
+                aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E8E3DA] bg-white text-[#4D5F59] transition-colors hover:border-brand-300 hover:text-brand-700 dark:border-white/15 dark:bg-white/5 dark:text-[#C9D8D0] dark:hover:text-brand-200"
+              >
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.span
+                    key={dark ? 'sun' : 'moon'}
+                    initial={{ rotate: reduce ? 0 : -70, opacity: 0, scale: 0.5 }}
+                    animate={{ rotate: 0, opacity: 1, scale: 1 }}
+                    exit={{ rotate: reduce ? 0 : 70, opacity: 0, scale: 0.5 }}
+                    transition={{ type: 'spring', stiffness: 320, damping: 22 }}
+                    className="flex"
+                  >
+                    {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                  </motion.span>
+                </AnimatePresence>
+              </motion.button>
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.92 }}
+                className={cn(
+                  'inline-flex h-10 w-10 items-center justify-center rounded-full border shadow-sm transition-all duration-300',
+                  open
+                    ? 'border-brand-600 bg-brand-600 text-white shadow-glow-brand'
+                    : 'border-[#D8D3C9] bg-white text-ink-900 hover:border-brand-300 hover:text-brand-700 dark:border-white/15 dark:bg-white/5 dark:text-white dark:hover:text-brand-200',
+                )}
+                aria-label={open ? 'Close menu' : 'Open menu'}
+                aria-expanded={open}
+                aria-controls="mobile-menu"
+                onClick={() => setOpen((v) => !v)}
+              >
+                <span className="relative block h-5 w-5" aria-hidden="true">
+                  <span className={cn(
+                    'absolute left-0 h-[2px] w-5 rounded-full bg-current transition-all duration-300 ease-out',
+                    open ? 'top-[9px] rotate-45' : 'top-[3px]',
+                  )} />
+                  <span className={cn(
+                    'absolute left-0 top-[9px] h-[2px] w-5 rounded-full bg-current transition-all duration-300 ease-out',
+                    open ? '-translate-x-2 scale-x-0 opacity-0' : 'opacity-100',
+                  )} />
+                  <span className={cn(
+                    'absolute left-0 h-[2px] w-5 rounded-full bg-current transition-all duration-300 ease-out',
+                    open ? 'top-[9px] -rotate-45' : 'top-[15px]',
+                  )} />
+                </span>
+              </motion.button>
+            </div>
+          </div>
+        </motion.header>
+
+        {/* Mobile menu: detached floating card under the pill */}
+        <AnimatePresence>
+          {open && (
+            <motion.div
+              id="mobile-menu"
+              initial={{ opacity: 0, y: reduce ? 0 : -10, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: reduce ? 0 : -10, scale: 0.98 }}
+              transition={{ type: 'spring', stiffness: 320, damping: 30 }}
+              className="absolute inset-x-3 top-[calc(100%+6px)] z-40 origin-top overflow-hidden rounded-[26px] border border-[#E6E2DA] bg-white/95 shadow-[0_30px_60px_rgba(18,40,32,0.22)] backdrop-blur-2xl sm:inset-x-5 lg:hidden dark:border-white/10 dark:bg-[#101E18]/97"
+            >
+              <motion.nav
+                className="flex max-h-[calc(100dvh-150px)] flex-col gap-1 overflow-y-auto p-3"
+                aria-label="Mobile"
+                variants={panelList}
+                initial="hidden"
+                animate="show"
+                exit="exit"
+              >
+                {visibleLinks.map((link) => {
+                  const active = isActive(link.href);
+                  const Icon = link.icon;
+                  return (
+                    <motion.div key={link.href} variants={panelItem}>
+                      <Link
+                        href={link.href}
+                        aria-current={active ? 'page' : undefined}
+                        onClick={() => setOpen(false)}
+                        className={cn(
+                          'group flex items-center gap-3 rounded-2xl px-3 py-2.5 text-sm font-medium transition-all duration-200 active:scale-[0.98]',
+                          active
+                            ? 'bg-brand-50 text-brand-800 ring-1 ring-brand-200 dark:bg-brand-500/15 dark:text-brand-100 dark:ring-brand-400/30'
+                            : 'text-[#3E4F4A] hover:bg-brand-50 hover:text-brand-700 dark:text-[#D7E4DD] dark:hover:bg-white/[0.07] dark:hover:text-brand-100',
+                        )}
+                      >
+                        <span className={cn(
+                          'flex h-10 w-10 flex-none items-center justify-center rounded-xl ring-1 transition-transform duration-300 group-hover:-rotate-3 group-hover:scale-110',
+                          link.tone,
+                        )}>
+                          <Icon className="h-5 w-5" aria-hidden />
+                        </span>
+                        <span className="flex-1">{t(link.key)}</span>
+                        <ChevronRight className="h-4 w-4 text-[#A0ACA8] transition-all duration-300 group-hover:translate-x-1 group-hover:text-brand-600" aria-hidden />
+                      </Link>
+                    </motion.div>
+                  );
+                })}
+
+                <motion.div variants={panelItem} className="mt-2 border-t border-[#E6E2DA] pt-3 dark:border-white/10">
+                  <div className="flex items-center gap-2 px-1 pb-3">
                     <Globe className="h-4 w-4 text-[#6B7C76] dark:text-[#8FA79B]" aria-hidden />
                     <label className="sr-only" htmlFor="lang-select-mobile">Language</label>
                     <Select id="lang-select-mobile" ariaLabel="Language" size="sm" value={lang} onChange={(v) => setLang(v as Lang)} options={[{ value: 'en', label: 'EN' }, { value: 'hi', label: 'हिंदी' }, { value: 'pa', label: 'ਪੰਜਾਬੀ' }]} className="w-auto flex-none" />
                   </div>
-                  <button
-                    type="button"
-                    onClick={toggleDark}
-                    aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-                    className="flex h-9 items-center gap-2 rounded-lg border border-[#E8E3DA] bg-white px-3 text-sm font-medium text-[#4D5F59] transition-all hover:border-brand-300 hover:text-brand-700 active:scale-95 dark:border-white/15 dark:bg-white/5 dark:text-[#C9D8D0]"
+                  <a
+                    href={`tel:${supportPhone.replace(/[^+\d]/g, '')}`}
+                    className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-[#3E4F4A] transition-colors hover:text-brand-700 dark:text-[#D7E4DD]"
                   >
-                    {dark ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
-                    {dark ? 'Light' : 'Dark'}
-                  </button>
-                </div>
-                <a
-                  href={`tel:${supportPhone.replace(/[^+\d]/g, '')}`}
-                  className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-[#3E4F4A] transition-colors hover:text-brand-700 dark:text-[#D7E4DD]"
-                >
-                  <Phone className="h-4 w-4 text-brand-600" aria-hidden />
-                  {supportPhone}
-                  <span className="ml-1 text-xs text-[#7A8783] dark:text-[#8FA79B]">(24x7 support)</span>
-                </a>
-                <Link href="/search" onClick={() => setOpen(false)} className="btn-primary mt-2 w-full justify-center">
-                  <MapPin className="h-4 w-4" aria-hidden />
-                  Book a cab
-                </Link>
-              </motion.div>
-            </motion.nav>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </header>
-    </>
+                    <Phone className="h-4 w-4 text-brand-600" aria-hidden />
+                    {supportPhone}
+                    <span className="ml-1 text-xs text-[#7A8783] dark:text-[#8FA79B]">(24x7 support)</span>
+                  </a>
+                  <Link
+                    href="/search"
+                    onClick={() => setOpen(false)}
+                    className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-b from-brand-500 to-brand-700 px-5 py-3 text-sm font-semibold text-white shadow-glow-brand transition-all duration-200 hover:brightness-110 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
+                  >
+                    <MapPin className="h-4 w-4" aria-hidden />
+                    Book a cab
+                  </Link>
+                </motion.div>
+              </motion.nav>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </div>
   );
 }
 
