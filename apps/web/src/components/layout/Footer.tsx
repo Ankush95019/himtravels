@@ -106,7 +106,6 @@ export function Footer() {
             <ul className="mt-4 space-y-2.5">
               <li><span className="text-sm text-[#5A6A66] dark:text-[#A9BDB3]">Attach your car <span className="text-[10px] text-saffron-600 font-medium">(soon)</span></span></li>
               <li><span className="text-sm text-[#5A6A66] dark:text-[#A9BDB3]">Hotel / agent portal <span className="text-[10px] text-saffron-600 font-medium">(soon)</span></span></li>
-              <li><Link href="/admin" className="text-sm text-[#5A6A66] dark:text-[#A9BDB3] transition-all duration-300 hover:text-brand-700 dark:hover:text-brand-300 group-hover:translate-x-1 inline-flex items-center gap-1">Admin demo <ArrowUpRight className="h-3 w-3" /></Link></li>
             </ul>
           </div>
 

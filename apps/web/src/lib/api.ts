@@ -24,6 +24,9 @@ export function isApiEnabled() {
 function getAdminToken(): string | null {
   if (typeof window === 'undefined') return null;
   try {
+    const driverRaw = localStorage.getItem('giricab_driver_session');
+    const driver = driverRaw ? JSON.parse(driverRaw) : null;
+    if (driver?.accessToken) return driver.accessToken;
     const raw = localStorage.getItem('giricab_admin_session');
     if (!raw) return null;
     const parsed = JSON.parse(raw);
@@ -128,11 +131,16 @@ export const api = {
   // Platform (Phase 2/3)
   roadAlerts: () => request<any>('/road-alerts'),
   createRoadAlert: (body: any) => request<any>('/road-alerts', { method: 'POST', body: JSON.stringify(body) }),
-  departures: () => request<any>('/seat-sharing/departures'),
-  bookSeat: (id: string, seats = 1) => request<any>(`/seat-sharing/departures/${id}/book`, { method: 'POST', body: JSON.stringify({ seats }) }),
-  emptyLegs: () => request<any>('/empty-legs'),
-  returnTrips: (params: { currentCity: string; homeCity?: string; vehicleCategory?: string }) => request<any>(`/driver/return-trips?${new URLSearchParams(Object.entries(params).filter(([, v]) => v) as any)}`),
-  claimReturnTrip: (id: string, body?: any) => request<any>(`/driver/return-trips/${id}/claim`, { method: 'POST', body: JSON.stringify(body || {}) }),
+  driverTrips: () => request<any>('/driver/trips'),
+  acceptDriverTrip: (bookingId: string) => request<any>(`/driver/trips/${bookingId}/accept`, { method: 'POST' }),
+  marketplaceRides: () => request<any>('/marketplace/rides'),
+  bookMarketplaceRide: (id: string, seats = 1) => request<any>(`/marketplace/rides/${id}/book`, { method: 'POST', body: JSON.stringify({ seats }) }, true),
+  customerRideBookings: () => request<any>('/customer/rides', {}, true),
+  cancelCustomerRideBooking: (id: string) => request<any>(`/customer/rides/${id}/cancel`, { method: 'POST' }, true),
+  driverRideOffers: () => request<any>('/driver/rides'),
+  createDriverRideOffer: (body: any) => request<any>('/driver/rides', { method: 'POST', body: JSON.stringify(body) }),
+  updateDriverRideOffer: (id: string, body: any) => request<any>(`/driver/rides/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  withdrawDriverRideOffer: (id: string) => request<any>(`/driver/rides/${id}`, { method: 'DELETE' }),
   adminAnalytics: () => request<any>('/admin/analytics/overview'),
   getDriverKyc: (driverId: string) => request<any>(`/driver/kyc/${driverId}`),
   submitDriverKyc: (driverId: string, body: any) => request<any>(`/driver/kyc/${driverId}/documents`, { method: 'POST', body: JSON.stringify(body) }),

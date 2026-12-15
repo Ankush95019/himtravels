@@ -7,13 +7,13 @@ export class AuthController {
   constructor(@Inject(AuthService) private readonly authService: AuthService) {}
 
   @Get('me')
-  me(@Req() r: any) {
-    return { data: this.authService.getProfile(r.user.sub) };
+  async me(@Req() r: any) {
+    return { data: await this.authService.getProfile(r.user.sub) };
   }
 
   @Patch('me')
-  updateMe(@Req() r: any, @Body() b: any) {
-    return { data: this.authService.updateProfile(r.user.sub, b || {}) };
+  async updateMe(@Req() r: any, @Body() b: any) {
+    return { data: await this.authService.updateProfile(r.user.sub, b || {}) };
   }
 
   @Post('me/password')

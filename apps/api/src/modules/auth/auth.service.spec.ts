@@ -12,6 +12,7 @@ describe('AuthService email/password', () => {
     const reg: any = await svc.registerEmail({ name: 'Asha Rana', email: ' Asha@Example.com ', password: 'hillride123' });
     expect(reg.user.email).toBe('asha@example.com');
     expect(reg.user.name).toBe('Asha Rana');
+    expect(reg.user.role).toBe('CUSTOMER');
     expect(reg.user.passwordHash).toBeUndefined();
     // Registration does not sign in: client shows a toast then login form.
     expect(reg.accessToken).toBeUndefined();
@@ -119,15 +120,55 @@ describe('AuthService Google sign-in', () => {
 });
 
 describe('AuthService OTP (existing flow)', () => {
-  it('still signs in with the dev master OTP and resolves admin phones', async () => {
+  it('rejects the former master OTP and grants admin only to explicitly configured numbers', async () => {
+    const previous = process.env.ADMIN_PHONES;
+    process.env.ADMIN_PHONES = '+919800000000';
     const svc = new AuthService();
     await svc.requestOtp('+919812345678', 'LOGIN');
-    const out: any = await svc.verifyOtp('+919812345678', '123456', 'LOGIN');
-    expect(out.user.role).toBe('CUSTOMER');
-    expect(out.accessToken).toBeTruthy();
+    await expect(svc.verifyOtp('+919812345678', '123456', 'LOGIN')).rejects.toThrow(/Invalid OTP/);
+    const customerOtp = (svc as any).otps.get('+919812345678::LOGIN').code;
+    const customer: any = await svc.verifyOtp('+919812345678', customerOtp, 'LOGIN');
+    expect(customer.user.role).toBe('CUSTOMER');
 
     await svc.requestOtp('+919800000000', 'LOGIN');
-    const admin: any = await svc.verifyOtp('+919800000000', '123456', 'LOGIN');
+    const adminOtp = (svc as any).otps.get('+919800000000::LOGIN').code;
+    const admin: any = await svc.verifyOtp('+919800000000', adminOtp, 'LOGIN');
     expect(admin.user.role).toBe('ADMIN');
+    if (previous === undefined) delete process.env.ADMIN_PHONES;
+    else process.env.ADMIN_PHONES = previous;
+  });
+});
+
+describe('AuthService durable database path', () => {
+  it('persists email users and password hashes through the database client across service instances', async () => {
+    const rows: any[] = [];
+    const client: any = {
+      user: {
+        create: async ({ data }: any) => {
+          if (rows.some((row) => row.email === data.email)) throw { code: 'P2002' };
+          const row = { id: `db-user-${rows.length + 1}`, phone: null, phoneVerified: false, isActive: true, createdAt: new Date(), ...data, roles: [{ role: { slug: 'CUSTOMER' } }] };
+          rows.push(row);
+          return row;
+        },
+        findUnique: async ({ where }: any) => rows.find((row) => (where.id && row.id === where.id) || (where.email && row.email === where.email) || (where.phone && row.phone === where.phone)) || null,
+        update: async ({ where, data }: any) => {
+          const row = rows.find((item) => item.id === where.id);
+          Object.assign(row, data);
+          return row;
+        },
+      },
+    };
+    const prisma: any = { enabled: true, client };
+    const creator = new AuthService(prisma);
+    const registration: any = await creator.registerEmail({ name: 'Asha Rana', email: 'asha@example.com', password: 'durablepass123' });
+    expect(registration.user.id).toBe('db-user-1');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].passwordHash).toMatch(/^scrypt:/);
+    expect(registration.user.passwordHash).toBeUndefined();
+
+    const freshProcess = new AuthService(prisma);
+    const login: any = await freshProcess.loginEmail({ email: 'asha@example.com', password: 'durablepass123' });
+    expect(login.user.id).toBe(registration.user.id);
+    expect(login.accessToken).toBeTruthy();
   });
 });

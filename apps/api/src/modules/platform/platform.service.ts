@@ -1,6 +1,6 @@
 import { Injectable, BadRequestException, ForbiddenException, NotFoundException, Inject, Optional } from '@nestjs/common';
 import { randomUUID } from 'crypto';
-import { computeCancellationRefund, scoreDriversForDispatch, emptyLegPricing, seatSharingPerSeatPaise, tripOtpForBooking, canReviewBooking, compareRideOptions, matchReturnTrips, kycSummary, isKycDocType, type KycDocument, type KycDocType, REFERRAL_REWARD_PAISE, normalizePhoneKey, referralCodeForPhone, evaluateReferralSettlement, type ReferralAttribution } from './platform.engine';
+import { computeCancellationRefund, scoreDriversForDispatch, tripOtpForBooking, canReviewBooking, compareRideOptions, kycSummary, isKycDocType, type KycDocument, type KycDocType, REFERRAL_REWARD_PAISE, normalizePhoneKey, referralCodeForPhone, evaluateReferralSettlement, type ReferralAttribution } from './platform.engine';
 import { NotificationsService } from '../notifications/notifications.service';
 import { FlagsService } from '../flags/flags.service';
 
@@ -24,23 +24,6 @@ const SEED_ALERTS: RoadAlertRec[] = [
   { id: 'ra5', stretch: 'Chandigarh–Dharamshala (NH-44/154)', from: 'Chandigarh', to: 'Dharamshala', status: 'OPEN', severity: 'LOW', message: 'Clear via Kangra. Light fog early morning.', updatedAt: new Date().toISOString(), source: 'Ops desk' },
   { id: 'ra6', stretch: 'Rohtang Pass', from: 'Manali', to: 'Rohtang', status: 'CAUTION', severity: 'HIGH', message: 'Permit required (online, hp tourism). Weather-dependent opening.', advice: 'We help with the Rohtang online permit checklist.', updatedAt: new Date().toISOString(), source: 'Permit desk' },
 ];
-
-const SEED_DEPARTURES = [
-  { id: 'dep1', fromCity: 'Chandigarh', toCity: 'Shimla', departAtTime: '07:00', vehicleCategory: 'SEDAN', seatsTotal: 4, seatsBooked: 2, fullCarPaise: 280000, status: 'SCHEDULED' },
-  { id: 'dep2', fromCity: 'Chandigarh', toCity: 'Shimla', departAtTime: '09:00', vehicleCategory: 'SUV_ERtIGA', seatsTotal: 6, seatsBooked: 4, fullCarPaise: 340000, status: 'SCHEDULED' },
-  { id: 'dep3', fromCity: 'Shimla', toCity: 'Chandigarh', departAtTime: '08:30', vehicleCategory: 'SEDAN', seatsTotal: 4, seatsBooked: 1, fullCarPaise: 280000, status: 'SCHEDULED' },
-  { id: 'dep4', fromCity: 'Chandigarh', toCity: 'Manali', departAtTime: '06:30', vehicleCategory: 'SUV_INNOVA_CRYSTA', seatsTotal: 6, seatsBooked: 3, fullCarPaise: 620000, status: 'SCHEDULED' },
-  { id: 'dep5', fromCity: 'Chandigarh', toCity: 'Dharamshala', departAtTime: '07:30', vehicleCategory: 'SEDAN', seatsTotal: 4, seatsBooked: 0, fullCarPaise: 480000, status: 'SCHEDULED' },
-].map((d) => ({ ...d, perSeatPaise: seatSharingPerSeatPaise(d.fullCarPaise), seatsLeft: d.seatsTotal - d.seatsBooked }));
-
-const SEED_EMPTY_LEGS = [
-  { id: 'el1', fromCity: 'Manali', toCity: 'Chandigarh', date: 'Tomorrow', departTime: '09:00', vehicleCategory: 'SUV_INNOVA_CRYSTA', vehicleModel: 'Toyota Innova Crysta', normalPaise: 950000, driver: 'Suresh Kumar', rating: 4.9 },
-  { id: 'el2', fromCity: 'Shimla', toCity: 'Chandigarh', date: 'Tomorrow', departTime: '14:00', vehicleCategory: 'SEDAN', vehicleModel: 'Maruti Dzire', normalPaise: 420000, driver: 'Ramesh Thakur', rating: 4.8 },
-  { id: 'el3', fromCity: 'Dharamshala', toCity: 'Chandigarh', date: 'Day after', departTime: '07:00', vehicleCategory: 'SUV_ERtIGA', vehicleModel: 'Maruti Ertiga', normalPaise: 650000, driver: 'Vikram Rana', rating: 4.7 },
-  { id: 'el4', fromCity: 'Chandigarh', toCity: 'Shimla', date: 'Tomorrow', departTime: '06:00', vehicleCategory: 'HATCHBACK', vehicleModel: 'Maruti WagonR', normalPaise: 260000, driver: 'Mohan Lal', rating: 4.6 },
-  { id: 'el5', fromCity: 'Kullu', toCity: 'Chandigarh', date: 'Day after', departTime: '08:00', vehicleCategory: 'SUV_ERtIGA', vehicleModel: 'Maruti Ertiga', normalPaise: 780000, driver: 'Prakash Negi', rating: 4.9 },
-  { id: 'el6', fromCity: 'Dharamshala', toCity: 'Shimla', date: 'Day after', departTime: '10:00', vehicleCategory: 'SEDAN', vehicleModel: 'Hyundai Aura', normalPaise: 690000, driver: 'Kuldeep Rana', rating: 4.6 },
-].map((d) => ({ ...d, ...emptyLegPricing(d.normalPaise, 30) }));
 
 interface TripState { bookingId: string; status: string; pings: any[]; sosEvents: any[]; startedAt?: string; endedAt?: boolean; shareToken: string; }
 
@@ -84,7 +67,6 @@ function seedDriverKyc(): [string, KycDocument[]][] {
 @Injectable()
 export class PlatformService {
   private alerts = [...SEED_ALERTS];
-  private departures = [...SEED_DEPARTURES].map((d) => ({ ...d }));
   private reviews: any[] = [
     { id: 'rev_seed1', bookingId: 'demo', driverId: 'drv_001', driverName: 'Ramesh Thakur', rating: 5, comment: 'Smooth drive to Shimla, stopped at a dhaba on request. Fare was exactly as quoted.', createdAt: new Date().toISOString(), verifiedTrip: true },
     { id: 'rev_seed2', bookingId: 'demo2', driverId: 'drv_002', driverName: 'Suresh Kumar', rating: 5, comment: 'Innova was spotless, snow chains fitted before Jalori. Genuinely hill-ready.', createdAt: new Date().toISOString(), verifiedTrip: true },
@@ -95,7 +77,6 @@ export class PlatformService {
   private referralAttributions = new Map<string, ReferralAttribution>(); // invitedPhone -> attribution
   private trips = new Map<string, TripState>();
   private wallet = new Map<string, number>();
-  private claimedLegs = new Map<string, any>();
   private coupons: Record<string, any> = {
     GIRIFIRST: { code: 'GIRIFIRST', type: 'PERCENT', value: 1000, maxDiscountPaise: 20000, minBookingTotalPaise: 100000, active: true, description: '10% off first ride (up to ₹200)' },
     STUDENT10: { code: 'STUDENT10', type: 'PERCENT', value: 1000, maxDiscountPaise: 15000, minBookingTotalPaise: 50000, active: true, description: 'Verified students: 10% off (up to ₹150)' },
@@ -108,36 +89,14 @@ export class PlatformService {
     @Optional() @Inject(FlagsService) private readonly flags?: FlagsService,
   ) {}
 
+  // Driver-published marketplace records are intentionally empty until durable listings are enabled.
+  listEmptyLegs() { return { data: [] as any[] }; }
+
   listRoadAlerts() { return { data: this.alerts }; }
   createRoadAlert(body: Partial<RoadAlertRec>) {
     if (!body.stretch || !body.message) throw new BadRequestException('stretch and message are required');
     const rec: RoadAlertRec = { id: `ra_${randomUUID().slice(0, 8)}`, stretch: body.stretch, from: body.from || '', to: body.to || '', status: body.status || 'CAUTION', severity: body.severity || 'MEDIUM', message: body.message, advice: body.advice, updatedAt: new Date().toISOString(), source: body.source || 'Ops desk' };
     this.alerts.unshift(rec); return { data: rec };
-  }
-
-  listDepartures() { return { data: this.departures.map((d) => ({ ...d, seatsLeft: d.seatsTotal - d.seatsBooked })) }; }
-  bookSeat(id: string, seats = 1) {
-    const d = this.departures.find((x) => x.id === id); if (!d) throw new NotFoundException('Departure not found');
-    if (d.seatsBooked + seats > d.seatsTotal) throw new BadRequestException('Not enough seats left');
-    d.seatsBooked += seats;
-    return { data: { ...d, seatsLeft: d.seatsTotal - d.seatsBooked, bookedSeats: seats, amountPaise: d.perSeatPaise * seats, bookingRef: `SS-${randomUUID().slice(0, 6).toUpperCase()}` } };
-  }
-
-  listEmptyLegs() { return { data: SEED_EMPTY_LEGS.filter((l: any) => !this.claimedLegs.has(l.id)) }; }
-
-  returnTripSuggestions(opts: { currentCity: string; homeCity?: string; vehicleCategory?: string }) {
-    if (!opts.currentCity) throw new BadRequestException('currentCity is required');
-    const matches = matchReturnTrips(SEED_EMPTY_LEGS as any, { ...opts, claimedIds: this.claimedLegs.keys() });
-    return { data: matches, meta: { currentCity: opts.currentCity, homeCity: opts.homeCity || 'Chandigarh', count: matches.length } };
-  }
-
-  claimReturnTrip(id: string, body: any) {
-    const leg: any = SEED_EMPTY_LEGS.find((l: any) => l.id === id);
-    if (!leg) throw new NotFoundException('Empty-leg trip not found');
-    if (this.claimedLegs.has(id)) throw new BadRequestException('This return trip has already been claimed');
-    const claim = { legId: id, driverName: body?.driverName || 'Driver', vehicleCategory: body?.vehicleCategory || leg.vehicleCategory, claimedAt: new Date().toISOString(), claimRef: `RT-${randomUUID().slice(0, 6).toUpperCase()}` };
-    this.claimedLegs.set(id, claim);
-    return { data: { ...leg, ...claim } };
   }
 
   cancellationPreview(amountPaise: number, pickupAt: string, cancelledBy?: any) {

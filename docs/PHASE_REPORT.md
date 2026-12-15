@@ -28,7 +28,7 @@ All money integer paise. API-first: business logic in `apps/api`, shared types/Z
 ## What was verified previously (2026-12-14)
 - API unit tests: **59 passed** (pricing 18 + booking state machine 27 + platform engine 14: cancellation tiers, dispatch scoring, empty-leg/seat pricing, trip OTPs, review eligibility, compare).
 - API build (`nest build`) clean; web build (`next build`) clean — **58 routes** incl. 22 SEO route pages.
-- Live smoke (in-memory API, same code path as DB mode): quote-all → create booking (GC… ) → create-payment (mock Razorpay order) → confirm-payment → **CONFIRMED** → admin OTP (dev 123456) → assign-driver → **DRIVER_ASSIGNED** → GST invoice (INV-…) → audit log entry; trip START/END OTP verify, ping, SOS; review accepted only when COMPLETED (blocked otherwise); road-alert publish (admin); dispatch suggestions; payouts; coupon validate; seat booking; cancellation preview (driver-cancel = full + ₹200 wallet).
+- Historical dev smoke used an in-memory API and demo OTP before the auth hardening in this branch. It is not a production-persistence verification; the demo master OTP has been removed.
 - Web preview: all new pages HTTP 200; `/v1/*` proxy to API works same-origin.
 - Supabase (project `tambuiokohfiemaoefxl`, ap-northeast-1): schema migrated earlier; this session seeded **Jibhi, Kaza, Narkanda, Chail** cities (24 total), **5 new routes** (18 total incl. Spiti/intra-HP), coupons **STUDENT10/FESTIVE15/CARE200**, Jalori/Rohtang alerts. See `docs/supabase-seed-phase23.sql`.
 
@@ -41,7 +41,7 @@ cd apps/web && npm install --legacy-peer-deps && API_PROXY_TARGET=http://localho
 # Tests
 cd apps/api && npx vitest run
 ```
-Demo logins: customer OTP any phone (dev code **123456** outside production); admin = phone in `ADMIN_PHONES` (default +919800000000) → `/admin/login`.
+Account access: customer OTP must match the code issued for a fresh request; admin/ops roles are only granted to explicitly configured `ADMIN_PHONES`/`OPS_PHONES`. No default admin identities or master OTP are provided.
 
 ## Honest gaps — need founder/provider inputs (not code)
 1. **Real provider keys**: Razorpay (live mode), MSG91 DLT sender/templates, WhatsApp BSP, Google/Mappls maps, Resend/SMTP, FCM, S3/R2. Adapters exist; without keys the app runs mock/dev rails exactly as designed (`docs/ASSUMPTIONS.md`, `.env.example`).

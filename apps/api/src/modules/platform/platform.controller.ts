@@ -27,11 +27,6 @@ export class PlatformController {
   @Roles('ADMIN', 'OPS') @Post('road-alerts') async createAlert(@Body() b: any, @Req() r: any) { const out = this.svc.createRoadAlert(b); this.audit.record({ actorId: r.user?.sub, actorPhone: r.user?.phone, actorRole: r.user?.role, action: 'ROAD_ALERT_CREATE', resourceType: 'road_alert', resourceId: (out.data as any).id }); return out; }
 
   // Seat sharing + empty legs
-  @Public() @Get('seat-sharing/departures') departures() { return this.svc.listDepartures(); }
-  @Public() @Post('seat-sharing/departures/:id/book') bookSeat(@Param('id') id: string, @Body() b: any) { return this.svc.bookSeat(id, Number(b?.seats || 1)); }
-  @Public() @Get('empty-legs') emptyLegs() { return this.svc.listEmptyLegs(); }
-  @Public() @Get('driver/return-trips') returnTrips(@Query('currentCity') c: string, @Query('homeCity') h?: string, @Query('vehicleCategory') v?: string) { return this.svc.returnTripSuggestions({ currentCity: c, homeCity: h, vehicleCategory: v }); }
-  @Public() @Post('driver/return-trips/:id/claim') async claimReturnTrip(@Param('id') id: string, @Body() b: any, @Req() r: any) { const out = this.svc.claimReturnTrip(id, b); this.audit.record({ actorId: r.user?.sub, actorPhone: r.user?.phone, actorRole: r.user?.role, action: 'DRIVER_RETURN_CLAIM', resourceType: 'empty_leg', resourceId: id }); return out; }
 
   // Pricing helpers
   @Public() @Get('platform/cancellation-preview') cancellation(@Query('amountPaise') a: string, @Query('pickupAt') p: string, @Query('cancelledBy') c?: string) { return this.svc.cancellationPreview(Number(a || 0), p, c); }
@@ -43,6 +38,25 @@ export class PlatformController {
 
   // Dispatch intelligence
   @Roles('ADMIN', 'OPS') @Post('platform/dispatch/suggestions') suggestions(@Body() b: any) { return this.svc.dispatchSuggestions(b?.drivers, b?.opts); }
+
+  // Marketplace listings: customer browse is public, all mutations require the
+  // corresponding authenticated account and are owner-scoped in the service.
+  @Public() @Get('marketplace/rides') marketplaceRides() { return this.bookings.listMarketplaceRides(); }
+  @Roles('DRIVER') @Get('driver/rides') driverRideOffers(@Req() r: any) { return this.bookings.listDriverRideOffers(r.user.sub); }
+  @Roles('DRIVER') @Post('driver/rides') createDriverRideOffer(@Body() b: any, @Req() r: any) { return this.bookings.createDriverRideOffer(r.user.sub, b || {}); }
+  @Roles('DRIVER') @Patch('driver/rides/:id') updateDriverRideOffer(@Param('id') id: string, @Body() b: any, @Req() r: any) { return this.bookings.updateDriverRideOffer(r.user.sub, id, b || {}); }
+  @Roles('DRIVER') @Delete('driver/rides/:id') withdrawDriverRideOffer(@Param('id') id: string, @Req() r: any) { return this.bookings.withdrawDriverRideOffer(r.user.sub, id); }
+  @Roles('CUSTOMER') @Post('marketplace/rides/:id/book') bookMarketplaceRide(@Param('id') id: string, @Body() b: any, @Req() r: any) { return this.bookings.bookMarketplaceRide(r.user.sub, id, Number(b?.seats || 1)); }
+  @Roles('CUSTOMER') @Get('customer/rides') customerRideBookings(@Req() r: any) { return this.bookings.listCustomerRideBookings(r.user.sub); }
+  @Roles('CUSTOMER') @Post('customer/rides/:id/cancel') cancelCustomerRideBooking(@Param('id') id: string, @Req() r: any) { return this.bookings.cancelCustomerRideBooking(r.user.sub, id); }
+
+  // Verified driver accounts can only see bookings assigned to their own profile.
+  @Roles('DRIVER') @Get('driver/trips') driverTrips(@Req() r: any) { return this.bookings.listDriverBookings(r.user.sub); }
+  @Roles('DRIVER') @Post('driver/trips/:bookingId/accept') async acceptDriverTrip(@Param('bookingId') id: string, @Req() r: any) {
+    const out = await this.bookings.acceptDriverBooking(r.user.sub, id);
+    this.audit.record({ actorId: r.user?.sub, actorPhone: r.user?.phone, actorRole: r.user?.role, action: 'DRIVER_ACCEPT_TRIP', resourceType: 'booking', resourceId: id });
+    return out;
+  }
 
   // Live trips
   @Get('trips/:bookingId') async trip(@Param('bookingId') id: string, @Req() r: any) { await this.bookings.assertBookingAccess(id, r.user); return this.svc.getTrip(id); }

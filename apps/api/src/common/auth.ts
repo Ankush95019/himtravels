@@ -16,12 +16,16 @@ export const Roles = (...roles: AppRole[]) => SetMetadata(ROLES_KEY, roles);
 export const Public = () => SetMetadata('isPublic', true);
 
 function jwtSecret() {
-  return process.env.JWT_ACCESS_SECRET || 'dev-only-secret-change-me-min-32-chars-1234';
+  const configured = process.env.JWT_ACCESS_SECRET;
+  if (process.env.NODE_ENV === 'production' && (!configured || configured.length < 32)) {
+    throw new UnauthorizedException('Authentication is not configured securely.');
+  }
+  return configured || 'dev-only-secret-change-me-min-32-chars-1234';
 }
 
 export function verifyAccessToken(token: string): AuthUser {
   // Support legacy dev. tokens (backward compat) and real JWTs.
-  if (token.startsWith('dev.')) {
+  if (token.startsWith('dev.') && process.env.NODE_ENV !== 'production') {
     try {
       const raw = Buffer.from(token.slice(4), 'base64url').toString('utf8');
       const payload = JSON.parse(raw);
