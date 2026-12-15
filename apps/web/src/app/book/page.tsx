@@ -12,6 +12,7 @@ import { computeFare } from '@/lib/pricing';
 import { formatPaise, formatDateTime, formatKm, formatDuration, cn } from '@/lib/utils';
 import { useAppStore, type BookingRecord } from '@/lib/store';
 import { getCustomerSession } from '@/lib/customer-session';
+import { toast } from '@/lib/toast';
 import { api, isApiEnabled } from '@/lib/api';
 import { AnimatePresence, motion } from 'framer-motion';
 
@@ -100,6 +101,15 @@ export default function BookPage() {
   const [appliedCoupon, setAppliedCoupon] = useState('');
   const [couponMsg, setCouponMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [paymentType, setPaymentType] = useState<'FULL' | 'PARTIAL_ADVANCE' | 'PAY_DRIVER'>('PARTIAL_ADVANCE');
+  const [onlineEnabled, setOnlineEnabled] = useState<boolean | null>(null);
+  useEffect(() => {
+    api.paymentsConfig().then((r: any) => {
+      if (r && typeof r.onlineEnabled === 'boolean') {
+        setOnlineEnabled(r.onlineEnabled);
+        if (!r.onlineEnabled) setPaymentType('PAY_DRIVER');
+      }
+    }).catch(() => { /* fail-open: leave payment options unchanged */ });
+  }, []);
   const [agreed, setAgreed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -228,7 +238,7 @@ export default function BookPage() {
           const bookingNumber = created.data.bookingNumber;
 
           if (paymentType === 'PAY_DRIVER') {
-            await api.confirmCash(bookingId);
+            await api.confirmPayDriver(bookingId);
           } else {
             const order = await api.createPaymentOrder(bookingId);
             const od = order.data;
@@ -275,10 +285,12 @@ export default function BookPage() {
           };
           addBooking(booking);
           clearBookingFlow();
+          toast('Booking confirmed! Your driver will be assigned shortly.');
           router.push(`/book/confirmation?id=${encodeURIComponent(booking.id)}`);
           return;
         } catch (apiErr) {
           console.warn('API booking failed, falling back to local demo:', apiErr);
+          toast('Saved on this device only (demo) — the server could not be reached.', 'info');
           // Fall through to local demo
         }
       }
@@ -430,25 +442,37 @@ export default function BookPage() {
             <div className="card p-5 sm:p-6">
               <h2 className="text-lg font-semibold text-ink-950">Payment option</h2>
               <p className="mt-1 text-sm text-[#6B7C76]">Choose how you’d like to pay. No forced full prepayment.</p>
+              {onlineEnabled === false && (
+                <p className="mt-3 rounded-xl bg-saffron-50 px-3.5 py-2.5 text-xs font-medium leading-relaxed text-saffron-800 dark:bg-saffron-500/10 dark:text-saffron-300" role="status">
+                  Online payments open at launch — for now, choose <b>Pay to driver</b> (UPI or cash at trip time). Your booking confirms instantly either way.
+                </p>
+              )}
               <div className="mt-5 grid gap-3 sm:grid-cols-3">
                 {([
                   { value: 'PARTIAL_ADVANCE', icon: CreditCard, title: 'Pay advance', desc: `Pay ${formatPaise(fare.advancePaise)} now, rest to driver`, recommended: true },
                   { value: 'FULL', icon: Wallet, title: 'Pay full amount', desc: `${formatPaise(fare.totalPaise)} now`, recommended: false },
                   { value: 'PAY_DRIVER', icon: Banknote, title: 'Pay to driver', desc: 'Pay full amount at trip time', recommended: false },
                 ] as const).map((opt) => (
-                  <label key={opt.value} className={cn('relative cursor-pointer rounded-xl border p-4 transition-all', paymentType === opt.value ? 'border-brand-300 bg-brand-50/60 ring-1 ring-brand-200' : 'border-[#E6E2DA] bg-white hover:border-brand-200')}>
+                  <label key={opt.value} className={cn('relative cursor-pointer rounded-xl border p-4 transition-all', paymentType === opt.value ? 'border-brand-300 bg-brand-50/60 ring-1 ring-brand-200' : 'border-[#E6E2DA] bg-white hover:border-brand-200', onlineEnabled === false && opt.value !== 'PAY_DRIVER' && 'cursor-not-allowed opacity-50')}>
                     {opt.recommended && <span className="absolute -top-2 right-3 rounded-full bg-saffron-400 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-ink-950">Recommended</span>}
-                    <input type="radio" name="paymentType" value={opt.value} checked={paymentType === opt.value} onChange={() => setPaymentType(opt.value)} className="sr-only" />
+                    <input type="radio" name="paymentType" value={opt.value} checked={paymentType === opt.value} disabled={onlineEnabled === false && opt.value !== 'PAY_DRIVER'} onChange={() => setPaymentType(opt.value)} className="sr-only" />
                     <opt.icon className={cn('h-5 w-5', paymentType === opt.value ? 'text-brand-700' : 'text-[#7A8783]')} />
                     <p className="mt-3 text-sm font-semibold text-ink-900">{opt.title}</p>
                     <p className="mt-1 text-xs leading-5 text-[#6B7C76]">{opt.desc}</p>
                   </label>
                 ))}
               </div>
-              <p className="mt-4 flex items-center gap-2 text-xs text-[#6B7C76]">
-                <Lock className="h-3.5 w-3.5" />
-                Online payments are secured by Razorpay. UPI, cards, net banking & wallets supported.
-              </p>
+              {onlineEnabled === false ? (
+                <p className="mt-4 flex items-center gap-2 text-xs text-[#6B7C76]">
+                  <Lock className="h-3.5 w-3.5" />
+                  Pay your driver by UPI or cash at trip time — no advance needed right now.
+                </p>
+              ) : (
+                <p className="mt-4 flex items-center gap-2 text-xs text-[#6B7C76]">
+                  <Lock className="h-3.5 w-3.5" />
+                  Online payments are secured by Razorpay. UPI, cards, net banking & wallets supported.
+                </p>
+              )}
             </div>
 
             {/* Terms */}

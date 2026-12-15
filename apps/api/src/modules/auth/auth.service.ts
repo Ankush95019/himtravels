@@ -243,7 +243,9 @@ export class AuthService {
     user.name = name;
     user.provider = 'email';
     user.passwordHash = await this.hashPassword(password);
-    return this.issueTokens(user);
+    // Registration does not sign in: the client shows a success toast and
+    // switches to the login form (account created -> please login).
+    return { ok: true, user: this.publicUser(user) };
   }
 
   async loginEmail(body: { email?: string; password?: string }) {
@@ -293,6 +295,56 @@ export class AuthService {
     if (!user) throw new NotFoundException('Customer not found.');
     user.blocked = blocked === true;
     return { ...this.publicUser(user), hasPassword: !!user.passwordHash };
+  }
+
+  private findById(id: string): AuthUser {
+    const user = [...this.users.values()].find((u) => u.id === id);
+    if (!user) throw new NotFoundException('Account not found.');
+    return user;
+  }
+
+  /** Customer own-profile (GET /auth/me) — never exposes the password hash. */
+  getProfile(id: string) {
+    const u = this.findById(id);
+    return { ...this.publicUser(u), hasPassword: !!u.passwordHash };
+  }
+
+  /** Customer updates own name/email (PATCH /auth/me), scoped to themselves. */
+  updateProfile(id: string, patch: { name?: string; email?: string }) {
+    const user = this.findById(id);
+    if (patch?.name !== undefined) {
+      const name = String(patch.name).trim();
+      if (name.length < 2) throw new BadRequestException('Please enter your full name.');
+      user.name = name;
+    }
+    if (patch?.email !== undefined) {
+      const email = this.normalizeEmail(patch.email);
+      const owner = this.byEmail.get(email);
+      if (owner && owner.id !== user.id) {
+        throw new BadRequestException('That email is already in use by another account.');
+      }
+      if (user.email && user.email !== email) this.byEmail.delete(user.email);
+      user.email = email;
+      this.byEmail.set(email, user);
+    }
+    return { ...this.publicUser(user), hasPassword: !!user.passwordHash };
+  }
+
+  /** Email/password customers change their own password (POST /auth/me/password). */
+  async changePassword(id: string, body: { currentPassword?: string; newPassword?: string }) {
+    const user = this.findById(id);
+    if (!user.passwordHash) {
+      throw new BadRequestException(
+        `This account has no password — sign in with ${user.provider === 'google' ? 'Google' : 'phone OTP'} instead.`,
+      );
+    }
+    if (!(await this.verifyPassword(String(body?.currentPassword || ''), user.passwordHash))) {
+      throw new UnauthorizedException('Current password is incorrect.');
+    }
+    const next = String(body?.newPassword || '');
+    if (next.length < 8) throw new BadRequestException('New password must be at least 8 characters.');
+    user.passwordHash = await this.hashPassword(next);
+    return { ok: true };
   }
 
   verifyAccessToken(token: string): AuthUser {

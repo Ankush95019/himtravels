@@ -1,10 +1,16 @@
-import { Body, Controller, Headers, Post, Req, BadRequestException, Inject } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Post, Req, BadRequestException, Inject } from '@nestjs/common';
 import { PaymentsService } from './payments.service';
 import { Public } from '../../common/auth';
 
 @Controller('payments')
 export class PaymentsController {
   constructor(@Inject(PaymentsService) private readonly paymentsService: PaymentsService) {}
+
+  @Public()
+  @Get('config')
+  config() {
+    return { onlineEnabled: this.paymentsService.isRazorpayConfigured, mode: this.paymentsService.isRazorpayConfigured ? 'razorpay' : 'mock' };
+  }
 
   @Public()
   @Post('order')

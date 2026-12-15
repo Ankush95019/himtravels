@@ -1,8 +1,13 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Calendar, MapPin, Car, ArrowRight, XCircle, Phone, MessageCircle } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
+import { api } from '@/lib/api';
+import { getCustomerSession } from '@/lib/customer-session';
+import { toast } from '@/lib/toast';
+import { getLocationById } from '@/lib/data';
 import { useHydrated } from '@/lib/use-hydrated';
 import { formatPaise, formatDateTime, cn } from '@/lib/utils';
 
@@ -10,6 +15,34 @@ export default function MyBookingsPage() {
   const hydrated = useHydrated();
   const bookings = useAppStore((s) => s.bookings);
   const cancelBooking = useAppStore((s) => s.cancelBooking);
+  const [serverBookings, setServerBookings] = useState<any[]>([]);
+  const [loggedIn, setLoggedIn] = useState(false);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+
+  const loadServerBookings = async () => {
+    if (!getCustomerSession()?.token) return;
+    setLoggedIn(true);
+    try {
+      const r = await api.myBookings();
+      setServerBookings(Array.isArray(r?.data) ? r.data : []);
+    } catch { /* local bookings still shown below */ }
+  };
+  useEffect(() => { void loadServerBookings(); }, []);
+
+  const cancelServerBooking = async (b: any) => {
+    if (!confirm('Cancel this booking?')) return;
+    setCancellingId(b.id);
+    try {
+      await api.cancelMyBooking(b.id, 'Cancelled from My bookings');
+      cancelBooking(b.id);
+      toast('Booking cancelled.');
+      void loadServerBookings();
+    } catch (err: any) {
+      toast(err?.message || 'Could not cancel this booking.', 'error');
+    } finally {
+      setCancellingId(null);
+    }
+  };
 
   return (
     <div className="bg-sand-50 py-10 sm:py-14 relative overflow-hidden">
@@ -20,13 +53,80 @@ export default function MyBookingsPage() {
           <div>
             <span className="eyebrow"><span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-saffron-400 align-middle" />Your account</span>
             <h1 className="mt-4 font-display text-3xl font-semibold tracking-tight text-ink-950 sm:text-4xl">My <span className="text-brand-600">bookings</span></h1>
-            <p className="mt-2 text-sm text-[#6B7C76]">Demo bookings are saved in this browser. In production, bookings sync to your account via OTP login.</p>
+            <p className="mt-2 text-sm text-[#6B7C76]">Your trip details will appear here once you book a cab. Bookings made while logged in sync to your account and follow you across devices.</p>
           </div>
           <Link href="/search" className="btn-primary self-start">
             Book a new cab
             <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
+
+        {hydrated && loggedIn && serverBookings.length > 0 && (
+          <div className="mt-10">
+            <h2 className="font-display text-xl font-semibold text-ink-950">Your bookings <span className="text-sm font-normal text-[#7A8783]">(synced to your account)</span></h2>
+            <div className="mt-4 space-y-4">
+              {serverBookings.map((b: any) => {
+                const from = getLocationById(b.fromId);
+                const to = getLocationById(b.toId);
+                const total = b.totalPaise ?? b.quote?.snapshot?.totalPaise ?? 0;
+                const cancellable = ['PENDING_PAYMENT', 'CONFIRMED', 'DRAFT'].includes(b.status);
+                return (
+                  <div key={b.id} className="card card-3d p-5 sm:p-6">
+                    <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                      <div className="flex-1">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <p className="font-mono text-sm font-semibold text-ink-900">{b.bookingNumber}</p>
+                          <span className={cn(
+                            'rounded-full px-2.5 py-1 text-[11px] font-semibold',
+                            b.status === 'CONFIRMED' && 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10',
+                            b.status === 'PENDING_PAYMENT' && 'bg-amber-50 text-amber-700 dark:bg-amber-500/10',
+                            String(b.status).startsWith('CANCELLED') && 'bg-red-50 text-red-600 dark:bg-red-500/10',
+                            b.status === 'COMPLETED' && 'bg-brand-50 text-brand-700 dark:bg-brand-500/10',
+                          )}>
+                            {String(b.status || '').replace(/_/g, ' ')}
+                          </span>
+                          <span className="text-xs text-[#7A8783]">Booked {b.createdAt ? formatDateTime(b.createdAt) : ''}</span>
+                        </div>
+                        <h3 className="mt-3 font-display text-xl font-semibold text-ink-950">
+                          {from?.name || b.fromId} <span className="text-saffron-500">→</span> {to?.name || b.toId}
+                        </h3>
+                        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-[#5A6A66]">
+                          <span className="inline-flex items-center gap-1.5"><Car className="h-4 w-4 text-[#7A8783]" />{b.vehicleCategorySlug || ''}</span>
+                          {b.driver?.name && <span className="inline-flex items-center gap-1.5"><Phone className="h-4 w-4 text-[#7A8783]" />{b.driver.name}</span>}
+                        </div>
+                      </div>
+                      <div className="flex flex-col items-start gap-3 border-t border-[#ECEAE5] pt-4 lg:items-end lg:border-0 lg:pt-0 dark:border-white/10">
+                        <div className="lg:text-right">
+                          <p className="text-xs text-[#7A8783]">Total fare</p>
+                          <p className="text-xl font-semibold text-ink-950">{formatPaise(total)}</p>
+                          <p className="text-xs text-[#6B7C76]">
+                            {b.paymentCollectionType === 'PAY_DRIVER' ? 'Pay to driver' : b.paymentCollectionType === 'FULL' ? 'Full payment' : 'Advance + driver'}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <Link href={`/book/confirmation?id=${encodeURIComponent(b.id)}`} className="btn-secondary py-2 text-xs">
+                            View details
+                          </Link>
+                          {cancellable && (
+                            <button
+                              type="button"
+                              disabled={cancellingId === b.id}
+                              onClick={() => void cancelServerBooking(b)}
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-4 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-60 dark:border-red-500/30 dark:bg-white/5 dark:hover:bg-red-500/10"
+                            >
+                              <XCircle className="h-3.5 w-3.5" />
+                              {cancellingId === b.id ? 'Cancelling…' : 'Cancel'}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {!hydrated ? (
           <div className="mt-10 space-y-4" aria-busy="true" aria-label="Loading your bookings">
