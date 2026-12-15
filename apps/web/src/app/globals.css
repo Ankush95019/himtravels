@@ -369,6 +369,141 @@ a:focus-visible { outline: 2px solid #2F8A64; outline-offset: 2px; border-radius
 .dark main > div [class*="text-[#5"]:not([class*="bg-"]),
 .dark main > div [class*="text-[#4"]:not([class*="bg-"]) { color: #A9BDB3; }
 .dark .eyebrow { background: rgba(63, 163, 124, 0.14); border-color: rgba(132, 197, 164, 0.35); color: #A7D8BE; }
+
+/* Dark-mode contrast pass (site + admin): legacy hard-coded light tokens
+   are remapped to readable dark values. :where() keeps specificity at
+   (0,1,0) so explicit dark: variants in components always win, while
+   still beating the plain light utilities (later in file). */
+.dark :where(.text-ink-950:not(.btn-accent)) { color: var(--fg); }
+.dark :where(.text-ink-900) { color: var(--fg); }
+.dark :where(.text-ink-800) { color: #D7E4DD; }
+.dark :where(.text-ink-700) { color: #C9D8D0; }
+.dark :where(.text-brand-900) { color: #84C5A4; }
+.dark :where(.text-brand-800) { color: #4FA87E; }
+.dark :where(.text-brand-700) { color: #5CC79B; }
+.dark :where(.text-brand-600) { color: #5CC79B; }
+.dark :where(.text-brand-500) { color: #4FA87E; }
+.dark :where(.text-saffron-700) { color: #F7C47A; }
+.dark :where(.text-saffron-600) { color: #F2A93B; }
+.dark :where(.text-sky-700) { color: #7DD3FC; }
+.dark :where(.text-violet-700) { color: #C4B5FD; }
+.dark :where(.text-rose-700) { color: #FDA4AF; }
+.dark :where(.text-rose-600) { color: #FDA4AF; }
+.dark :where(.text-emerald-700) { color: #6EE7B7; }
+.dark :where(.text-emerald-600) { color: #34D399; }
+.dark :where(.text-amber-700) { color: #FCD34D; }
+.dark :where(.text-red-700) { color: #F87171; }
+.dark :where(.text-red-600) { color: #F87171; }
+.dark :where(.text-\[\#7A8783\]) { color: #A3B8AE; }
+.dark :where(.text-\[\#6B7C76\]) { color: #9DB3AA; }
+.dark :where(.text-\[\#5A6A66\]) { color: #A9BDB3; }
+.dark :where(.text-\[\#5F716B\]) { color: #A9BDB3; }
+.dark :where(.text-\[\#5E716A\]) { color: #A9BDB3; }
+.dark :where(.text-\[\#54655D\]) { color: #AFC6BB; }
+.dark :where(.text-\[\#52625D\]) { color: #AFC6BB; }
+.dark :where(.text-\[\#4D5F59\]) { color: #B9CBC2; }
+.dark :where(.text-\[\#3E4F4A\]) { color: #C2D4CB; }
+.dark :where(.text-\[\#3E4F49\]) { color: #C2D4CB; }
+.dark :where(.text-\[\#8A9692\]) { color: #9DB3AA; }
+.dark :where(.text-\[\#A0ACA8\]) { color: #B9CBC2; }
+.dark :where(.text-\[\#7A5A2A\]) { color: #E3B878; }
+/* hover / group-hover text */
+.dark :where(.hover\:text-brand-700):hover { color: #5CC79B; }
+.dark :where(.hover\:text-brand-800):hover { color: #5CC79B; }
+.dark :where(.hover\:text-brand-600):hover { color: #5CC79B; }
+.dark :where(.hover\:text-red-600):hover { color: #F87171; }
+.dark .group:hover :where(.group-hover\:text-brand-700) { color: #5CC79B; }
+.dark .group:hover :where(.group-hover\:text-brand-600) { color: #5CC79B; }
+.dark .group:hover :where(.group-hover\:text-brand-500) { color: #4FA87E; }
+/* pale surfaces -> dark translucent surfaces */
+.dark :where(.bg-white) { background-color: #1B2823; }
+.dark :where(.bg-white\/55) { background-color: rgba(27, 40, 35, 0.82); }
+.dark :where(.bg-white\/60) { background-color: rgba(27, 40, 35, 0.85); }
+.dark :where(.bg-white\/70) { background-color: rgba(27, 40, 35, 0.88); }
+.dark :where(.bg-white\/75) { background-color: rgba(27, 40, 35, 0.9); }
+.dark :where(.bg-white\/80) { background-color: rgba(27, 40, 35, 0.92); }
+.dark :where(.bg-white\/85) { background-color: rgba(27, 40, 35, 0.94); }
+.dark :where(.bg-white\/90) { background-color: rgba(27, 40, 35, 0.95); }
+.dark :where(.bg-white\/95) { background-color: rgba(27, 40, 35, 0.97); }
+.dark :where(.bg-sand-50) { background-color: rgba(234, 242, 238, 0.055); }
+.dark :where(.bg-sand-50\/50) { background-color: rgba(234, 242, 238, 0.05); }
+.dark :where(.bg-sand-50\/60) { background-color: rgba(234, 242, 238, 0.055); }
+.dark :where(.bg-sand-50\/80) { background-color: rgba(234, 242, 238, 0.07); }
+.dark :where(.bg-sand-100) { background-color: rgba(234, 242, 238, 0.085); }
+.dark :where(.bg-sand-100\/70) { background-color: rgba(234, 242, 238, 0.08); }
+.dark :where(.bg-sand-100\/80) { background-color: rgba(234, 242, 238, 0.085); }
+.dark :where(.bg-sand-200) { background-color: rgba(234, 242, 238, 0.12); }
+.dark :where(.bg-sand-200\/60) { background-color: rgba(234, 242, 238, 0.1); }
+.dark :where(.bg-sand-200\/70) { background-color: rgba(234, 242, 238, 0.11); }
+.dark :where(.bg-sand-200\/80) { background-color: rgba(234, 242, 238, 0.12); }
+.dark :where(.bg-brand-50) { background-color: rgba(63, 163, 124, 0.13); }
+.dark :where(.bg-brand-50\/60) { background-color: rgba(63, 163, 124, 0.15); }
+.dark :where(.bg-brand-50\/70) { background-color: rgba(63, 163, 124, 0.16); }
+.dark :where(.bg-brand-50\/80) { background-color: rgba(63, 163, 124, 0.17); }
+.dark :where(.bg-brand-100) { background-color: rgba(63, 163, 124, 0.19); }
+.dark :where(.bg-brand-100\/40) { background-color: rgba(63, 163, 124, 0.14); }
+.dark :where(.bg-brand-100\/80) { background-color: rgba(63, 163, 124, 0.2); }
+.dark :where(.bg-brand-200) { background-color: rgba(63, 163, 124, 0.27); }
+.dark :where(.bg-saffron-100\/50) { background-color: rgba(242, 169, 59, 0.13); }
+.dark :where(.bg-saffron-100\/60) { background-color: rgba(242, 169, 59, 0.14); }
+.dark :where(.bg-saffron-100\/70) { background-color: rgba(242, 169, 59, 0.15); }
+.dark :where(.bg-red-50) { background-color: rgba(248, 113, 113, 0.12); }
+.dark :where(.bg-\[\#F6F4EF\]) { background-color: var(--bg); }
+.dark :where(.bg-\[\#FAFAF7\]) { background-color: rgba(234, 242, 238, 0.05); }
+.dark :where(.bg-\[\#ECEAE5\]) { background-color: rgba(234, 242, 238, 0.1); }
+.dark :where(.bg-\[\#F4F6F4\]) { background-color: rgba(234, 242, 238, 0.06); }
+.dark :where(.bg-\[\#F3F7F5\]) { background-color: rgba(63, 163, 124, 0.08); }
+.dark :where(.bg-\[\#F0EBE2\]) { background-color: rgba(234, 242, 238, 0.08); }
+.dark :where(.bg-\[\#EFF4F2\]) { background-color: rgba(63, 163, 124, 0.07); }
+.dark :where(.bg-\[\#E9F0ED\]) { background-color: rgba(63, 163, 124, 0.07); }
+.dark :where(.hover\:bg-brand-50):hover { background-color: rgba(63, 163, 124, 0.14); }
+.dark .group:hover :where(.group-hover\:bg-brand-100) { background-color: rgba(63, 163, 124, 0.2); }
+.dark .group:hover :where(.group-hover\:bg-brand-50) { background-color: rgba(63, 163, 124, 0.14); }
+/* cream borders/dividers/rings -> subtle light-on-dark lines */
+.dark :where(.border-\[\#ECEAE5\]) { border-color: rgba(234, 242, 238, 0.1); }
+.dark :where(.border-\[\#E6E2DA\]) { border-color: rgba(234, 242, 238, 0.1); }
+.dark :where(.border-\[\#E8E3DA\]) { border-color: rgba(234, 242, 238, 0.1); }
+.dark :where(.border-\[\#E3DDD2\]) { border-color: rgba(234, 242, 238, 0.1); }
+.dark :where(.border-\[\#D8D3C9\]) { border-color: rgba(234, 242, 238, 0.14); }
+.dark :where(.border-\[\#F4EFE6\]) { border-color: rgba(234, 242, 238, 0.08); }
+.dark :where(.border-brand-100) { border-color: rgba(63, 163, 124, 0.25); }
+.dark :where(.border-brand-200) { border-color: rgba(63, 163, 124, 0.35); }
+.dark .divide-\[\#ECEAE5\] > :not([hidden]) ~ :not([hidden]) { border-color: rgba(234, 242, 238, 0.07); }
+.dark .divide-\[\#F0EBE2\] > :not([hidden]) ~ :not([hidden]) { border-color: rgba(234, 242, 238, 0.07); }
+.dark :where(.ring-\[\#E6E2DA\]) { --tw-ring-color: rgba(234, 242, 238, 0.14); }
+.dark :where(.ring-\[\#EAE7E0\]) { --tw-ring-color: rgba(234, 242, 238, 0.14); }
+.dark :where(.ring-brand-200) { --tw-ring-color: rgba(132, 197, 164, 0.35); }
+.dark :where(.ring-saffron-200) { --tw-ring-color: rgba(247, 196, 122, 0.35); }
+.dark :where(.ring-emerald-200) { --tw-ring-color: rgba(110, 231, 183, 0.35); }
+.dark :where(.ring-rose-200) { --tw-ring-color: rgba(253, 164, 175, 0.35); }
+.dark :where(.ring-sky-200) { --tw-ring-color: rgba(125, 211, 252, 0.35); }
+.dark :where(.ring-violet-200) { --tw-ring-color: rgba(196, 181, 253, 0.35); }
+.dark :where(.ring-amber-200) { --tw-ring-color: rgba(252, 211, 77, 0.35); }
+.dark :where(.hover\:border-brand-300):hover { border-color: rgba(132, 197, 164, 0.55); }
+.dark :where(.hover\:border-brand-200):hover { border-color: rgba(132, 197, 164, 0.45); }
+/* gradient tone chips (icon tiles): deepen the pale stops, keep hue */
+.dark :where(.from-brand-100) { --tw-gradient-from: rgba(63, 163, 124, 0.24) var(--tw-gradient-from-position); --tw-gradient-to: rgba(63, 163, 124, 0.08) var(--tw-gradient-to-position); }
+.dark :where(.from-saffron-100) { --tw-gradient-from: rgba(242, 169, 59, 0.24) var(--tw-gradient-from-position); --tw-gradient-to: rgba(242, 169, 59, 0.08) var(--tw-gradient-to-position); }
+.dark :where(.from-sky-100) { --tw-gradient-from: rgba(56, 189, 248, 0.22) var(--tw-gradient-from-position); --tw-gradient-to: rgba(56, 189, 248, 0.07) var(--tw-gradient-to-position); }
+.dark :where(.from-violet-100) { --tw-gradient-from: rgba(167, 139, 250, 0.22) var(--tw-gradient-from-position); --tw-gradient-to: rgba(167, 139, 250, 0.07) var(--tw-gradient-to-position); }
+.dark :where(.from-rose-100) { --tw-gradient-from: rgba(251, 113, 133, 0.22) var(--tw-gradient-from-position); --tw-gradient-to: rgba(251, 113, 133, 0.07) var(--tw-gradient-to-position); }
+.dark :where(.from-emerald-100) { --tw-gradient-from: rgba(52, 211, 153, 0.22) var(--tw-gradient-from-position); --tw-gradient-to: rgba(52, 211, 153, 0.07) var(--tw-gradient-to-position); }
+.dark :where(.from-amber-100) { --tw-gradient-from: rgba(251, 191, 36, 0.22) var(--tw-gradient-from-position); --tw-gradient-to: rgba(251, 191, 36, 0.07) var(--tw-gradient-to-position); }
+.dark :where(.from-\[\#FCFAF7\]) { --tw-gradient-from: rgba(234, 242, 238, 0.05) var(--tw-gradient-from-position); --tw-gradient-to: rgba(234, 242, 238, 0) var(--tw-gradient-to-position); }
+.dark :where(.to-brand-200\/70) { --tw-gradient-to: rgba(63, 163, 124, 0.1) var(--tw-gradient-to-position); }
+.dark :where(.to-saffron-200\/70) { --tw-gradient-to: rgba(242, 169, 59, 0.1) var(--tw-gradient-to-position); }
+.dark :where(.to-sky-200\/70) { --tw-gradient-to: rgba(56, 189, 248, 0.09) var(--tw-gradient-to-position); }
+.dark :where(.to-violet-200\/70) { --tw-gradient-to: rgba(167, 139, 250, 0.09) var(--tw-gradient-to-position); }
+.dark :where(.to-rose-200\/70) { --tw-gradient-to: rgba(251, 113, 133, 0.09) var(--tw-gradient-to-position); }
+.dark :where(.to-emerald-200\/70) { --tw-gradient-to: rgba(52, 211, 153, 0.09) var(--tw-gradient-to-position); }
+.dark :where(.to-amber-200\/70) { --tw-gradient-to: rgba(251, 191, 36, 0.09) var(--tw-gradient-to-position); }
+.dark :where(.to-\[\#FFF7ED\]) { --tw-gradient-to: rgba(242, 169, 59, 0.05) var(--tw-gradient-to-position); }
+.dark :where(.to-\[\#FCFAF7\]) { --tw-gradient-to: rgba(234, 242, 238, 0.02) var(--tw-gradient-to-position); }
+.dark :where(.to-\[\#E6EEEA\]) { --tw-gradient-to: rgba(63, 163, 124, 0.08) var(--tw-gradient-to-position); }
+/* component classes with baked-in light colors */
+.dark .btn-secondary { background-color: rgba(234, 242, 238, 0.06); color: var(--fg); border-color: rgba(234, 242, 238, 0.14); }
+.dark .btn-secondary:hover { background-color: rgba(63, 163, 124, 0.16); color: #5CC79B; border-color: rgba(132, 197, 164, 0.45); }
+.dark .btn-accent { color: #101C19; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
