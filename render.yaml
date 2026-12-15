@@ -1,0 +1,42 @@
+# Render Blueprint — GiriCab API (NestJS, Docker)
+# Apply: Render Dashboard → New → Blueprint → select this repo (Ankush95019/himtravels).
+# If the `himtravels` service already exists, Render adopts it; settings below keep it deployable from `main`.
+# Secrets are `sync: false` — paste values in Dashboard → Environment (never commit keys).
+services:
+  - type: web
+    name: himtravels
+    runtime: docker
+    rootDir: .
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    branch: main
+    autoDeploy: true
+    healthCheckPath: /v1/health
+    plan: free
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      # Supabase Postgres pooler URL (with ?pgbouncer=true). Leave unset to run in-memory demo mode.
+      - key: DATABASE_URL
+        sync: false
+      - key: ADMIN_PHONES
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      # Required in production: webhook signatures are enforced when set.
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: MSG91_AUTH_KEY
+        sync: false
+      - key: WHATSAPP_VERIFY_TOKEN
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: FLIGHT_API_KEY
+        sync: false
