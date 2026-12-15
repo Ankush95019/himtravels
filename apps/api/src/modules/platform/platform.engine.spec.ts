@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeCancellationRefund, scoreDriversForDispatch, emptyLegPricing, seatSharingPerSeatPaise, tripOtpForBooking, canReviewBooking, compareRideOptions } from './platform.engine';
+import { computeCancellationRefund, scoreDriversForDispatch, emptyLegPricing, seatSharingPerSeatPaise, tripOtpForBooking, canReviewBooking, compareRideOptions, matchReturnTrips } from './platform.engine';
 
 const now = '2026-12-20T00:00:00.000Z';
 const at = (h: number) => new Date(Date.parse(now) + h * 3600_000).toISOString();
@@ -43,5 +43,40 @@ describe('compareRideOptions', () => {
     const o = compareRideOptions({ distanceMeters: 115000, durationSeconds: 14400, cabPaise: 350000, passengers: 1 });
     const bus = o.find((x) => x.mode === 'VOLVO_BUS')!; const cab = o.find((x) => x.mode === 'CAB')!;
     expect(bus.costForPassengersPaise).toBeLessThan(cab.costPaise); expect(bus.durationSeconds).toBeGreaterThan(cab.durationSeconds);
+  });
+});
+
+describe('matchReturnTrips', () => {
+  const legs = [
+    { id: 'el1', fromCity: 'Manali', toCity: 'Chandigarh', vehicleCategory: 'SUV_INNOVA_CRYSTA', date: 'Tomorrow', departTime: '09:00' },
+    { id: 'el2', fromCity: 'Shimla', toCity: 'Chandigarh', vehicleCategory: 'SEDAN', date: 'Tomorrow', departTime: '14:00' },
+    { id: 'el4', fromCity: 'Chandigarh', toCity: 'Shimla', vehicleCategory: 'HATCHBACK', date: 'Tomorrow', departTime: '06:00' },
+    { id: 'el6', fromCity: 'Dharamshala', toCity: 'Shimla', vehicleCategory: 'SEDAN', date: 'Day after', departTime: '10:00' },
+    { id: 'el3', fromCity: 'Dharamshala', toCity: 'Chandigarh', vehicleCategory: 'SUV_ERtIGA', date: 'Day after', departTime: '07:00' },
+  ];
+  it('exact home leg from current city ranks first as HOME', () => {
+    const m = matchReturnTrips(legs, { currentCity: 'Manali', homeCity: 'Chandigarh' });
+    expect(m[0].leg.id).toBe('el1'); expect(m[0].matchType).toBe('HOME'); expect(m[0].score).toBe(100);
+  });
+  it('excludes legs departing far from current city', () => {
+    const m = matchReturnTrips(legs, { currentCity: 'Chandigarh', homeCity: 'Shimla' });
+    expect(m.map((x) => x.leg.id)).toEqual(['el4']); expect(m[0].matchType).toBe('HOME');
+  });
+  it('sideways paid run scores lower (ON_THE_WAY); exact-city pickup beats nearby', () => {
+    const dh = matchReturnTrips(legs, { currentCity: 'Dharamshala', homeCity: 'Chandigarh' });
+    const el6 = dh.find((x) => x.leg.id === 'el6');
+    expect(el6?.matchType).toBe('ON_THE_WAY'); expect(el6?.score).toBe(35);
+    expect(dh[0].leg.id).toBe('el3'); // Dharamshala→Chandigarh HOME first
+    const sh = matchReturnTrips(legs, { currentCity: 'Shimla', homeCity: 'Chandigarh' });
+    expect(sh[0].leg.id).toBe('el2'); // exact-city HOME beats nearby Manali HOME (penalty)
+    expect(sh.find((x) => x.leg.id === 'el1')?.score).toBe(75);
+  });
+  it('vehicleCategory filter applies', () => {
+    const m = matchReturnTrips(legs, { currentCity: 'Manali', vehicleCategory: 'SEDAN' });
+    expect(m.some((x) => x.leg.id === 'el1')).toBe(false);
+  });
+  it('claimed legs are excluded', () => {
+    const m = matchReturnTrips(legs, { currentCity: 'Manali', claimedIds: ['el1'] });
+    expect(m.some((x) => x.leg.id === 'el1')).toBe(false);
   });
 });

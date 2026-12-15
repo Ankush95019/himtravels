@@ -1,8 +1,9 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Car, ClipboardCheck, IndianRupee, Siren, Clock3, MapPin, LogIn } from 'lucide-react';
+import { Car, ClipboardCheck, IndianRupee, Siren, Clock3, MapPin, LogIn, Navigation } from 'lucide-react';
 import { api, isApiEnabled } from '@/lib/api';
 import { formatPaise } from '@/lib/utils';
+import { EMPTY_LEGS_SEED } from '@/lib/platform-data';
 
 const DEMO_TRIPS = [
   { id: 'GC-DEMO-1', from: 'Chandigarh', to: 'Shimla', pickupAt: 'Today 09:00', customer: 'Priya Sharma', farePaise: 322000, payoutPaise: 283360, status: 'ASSIGNED' },
@@ -15,6 +16,27 @@ export default function DriverPwaPage() {
   const [msg, setMsg] = useState('');
   const [checklist, setChecklist] = useState({ tyres: false, brakes: false, lights: false, snowKit: false, fuel: false });
   const [tripOtp, setTripOtp] = useState('');
+  const RETURN_CITIES = ['Chandigarh', 'Shimla', 'Manali', 'Kullu', 'Mandi', 'Dharamshala', 'Kasol', 'Jibhi', 'Kasauli', 'Solan', 'Dalhousie', 'Bir Billing'];
+  const [currentCity, setCurrentCity] = useState('Manali');
+  const [homeCity, setHomeCity] = useState('Chandigarh');
+  const [retVehicle, setRetVehicle] = useState('');
+  const [suggestions, setSuggestions] = useState<any[]>([]);
+  const loadReturnTrips = async () => {
+    try {
+      const r: any = await api.returnTrips({ currentCity, homeCity, vehicleCategory: retVehicle || undefined });
+      setSuggestions((r?.data || []).map((m: any) => ({ ...m.leg, matchType: m.matchType, reason: m.reason })));
+    } catch {
+      setSuggestions(EMPTY_LEGS_SEED.filter((l: any) => l.fromCity.toLowerCase() === currentCity.toLowerCase()).map((l: any) => ({ ...l, matchType: l.toCity.toLowerCase() === homeCity.toLowerCase() ? 'HOME' : 'ON_THE_WAY', reason: '' })));
+    }
+  };
+  useEffect(() => { void loadReturnTrips(); }, [currentCity, homeCity, retVehicle]);
+  const claimTrip = async (leg: any) => {
+    try {
+      const r: any = await api.claimReturnTrip(leg.id, { driverName: 'Driver PWA' });
+      setMsg(`Return trip claimed ✓ Ref ${r?.data?.claimRef || ''} — ${leg.fromCity} → ${leg.toCity}. Ops will share customer details shortly.`);
+      setSuggestions((x) => x.filter((y) => y.id !== leg.id));
+    } catch (e: any) { setMsg(e?.message || 'Claim failed — this trip may already be taken.'); void loadReturnTrips(); }
+  };
 
   useEffect(() => { if (isApiEnabled()) api.listDrivers().then(() => {}).catch(() => {}); }, []);
 
@@ -69,6 +91,36 @@ export default function DriverPwaPage() {
       </div>
 
       <div className="card mt-6 p-5">
+        <p className="flex items-center gap-2 font-display text-xl"><Navigation className="h-5 w-5 text-brand-600" /> Return trips toward home</p>
+        <p className="mt-1 text-sm text-[#5A6A66]">Finish a drop, tell us where you are — we match empty-leg cars heading your way home, so you never run back empty. Claim instantly; ops confirms customer details.</p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          <label className="text-sm font-medium text-[#5A6A66]">I am finishing at
+            <select value={currentCity} onChange={(e) => setCurrentCity(e.target.value)} className="input-field mt-1">{RETURN_CITIES.map((c) => <option key={c}>{c}</option>)}</select></label>
+          <label className="text-sm font-medium text-[#5A6A66]">Home / base city
+            <select value={homeCity} onChange={(e) => setHomeCity(e.target.value)} className="input-field mt-1">{RETURN_CITIES.map((c) => <option key={c}>{c}</option>)}</select></label>
+          <label className="text-sm font-medium text-[#5A6A66]">My vehicle
+            <select value={retVehicle} onChange={(e) => setRetVehicle(e.target.value)} className="input-field mt-1">
+              <option value="">Any</option><option value="HATCHBACK">Hatchback</option><option value="SEDAN">Sedan</option><option value="SUV_ERtIGA">SUV (Ertiga-class)</option><option value="SUV_INNOVA_CRYSTA">Premium SUV (Innova Crysta)</option><option value="TEMPO_TRAVELLER_12">Tempo Traveller 12</option>
+            </select></label>
+        </div>
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          {suggestions.map((l: any) => (
+            <article key={l.id} className="rounded-2xl bg-brand-50 p-4">
+              <p className="flex items-center gap-2 font-semibold"><MapPin className="h-4 w-4 shrink-0 text-brand-600" /> {l.fromCity} → {l.toCity}
+                <span className={`ml-auto rounded-full px-2 py-0.5 text-[11px] font-bold ${l.matchType === 'HOME' ? 'bg-brand-700 text-white' : 'bg-white text-brand-800'}`}>{l.matchType === 'HOME' ? 'Heads home' : l.matchType === 'TOWARD_HOME' ? 'Moving your way' : 'Paid run'}</span></p>
+              <p className="mt-1 text-sm text-[#5A6A66]">{l.date} • {l.departTime} • {l.vehicleModel} ({l.vehicleCategory})</p>
+              {l.reason ? <p className="mt-1 text-xs font-medium text-brand-700">{l.reason}</p> : null}
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm"><s className="text-[#7A8783]">{formatPaise(l.normalPaise)}</s> <b>{formatPaise(l.dealPaise ?? l.normalPaise)}</b> <span className="text-xs font-bold text-brand-700">save {formatPaise((l.normalPaise || 0) - (l.dealPaise ?? (l.normalPaise || 0)))}</span></span>
+                <button onClick={() => void claimTrip(l)} className="btn-primary shrink-0">Claim return trip</button>
+              </div>
+            </article>
+          ))}
+        </div>
+        {suggestions.length === 0 ? <p className="mt-3 text-sm text-[#7A8783]">No return trips from {currentCity} right now. Try a nearby city — new empty legs appear daily.</p> : null}
+      </div>
+
+      <div className="card mt-6 p-5">
         <p className="flex items-center gap-2 font-display text-xl"><ClipboardCheck className="h-5 w-5 text-brand-600" /> Pre-trip vehicle checklist</p>
         <p className="mt-1 text-sm text-[#5A6A66]">Tick before pickup — photos upload when network returns. This is how we keep “exact car” promises.</p>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -76,7 +128,6 @@ export default function DriverPwaPage() {
             <label key={k} className="flex items-center gap-2 rounded-lg bg-sand-50 px-3 py-2 text-sm capitalize"><input type="checkbox" checked={v} onChange={(e) => setChecklist({ ...checklist, [k]: e.target.checked })} /> {k === 'snowKit' ? 'Snow chains / winter kit' : k}</label>
           ))}
         </div>
-        <p className="mt-3 rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-800 flex gap-2"><MapPin className="h-4 w-4 shrink-0 mt-0.5" /> Return-leg suggestion: after your Manali drop, an Empty-Leg Chandigarh run is flagged on your dashboard — less empty running, more earnings.</p>
       </div>
       <p className="mt-4 text-xs text-[#7A8783]">KYC on file: DL, RC, permit, insurance, PUC, police-verification (verified by our Verification Officer role). Hill-Certified badge shows on your profile.</p>
     </div>

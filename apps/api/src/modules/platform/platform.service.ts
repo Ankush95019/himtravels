@@ -1,6 +1,6 @@
 import { Injectable, BadRequestException, NotFoundException, Inject } from '@nestjs/common';
 import { randomUUID } from 'crypto';
-import { computeCancellationRefund, scoreDriversForDispatch, emptyLegPricing, seatSharingPerSeatPaise, tripOtpForBooking, canReviewBooking, compareRideOptions } from './platform.engine';
+import { computeCancellationRefund, scoreDriversForDispatch, emptyLegPricing, seatSharingPerSeatPaise, tripOtpForBooking, canReviewBooking, compareRideOptions, matchReturnTrips } from './platform.engine';
 import { NotificationsService } from '../notifications/notifications.service';
 
 /**
@@ -37,6 +37,8 @@ const SEED_EMPTY_LEGS = [
   { id: 'el2', fromCity: 'Shimla', toCity: 'Chandigarh', date: 'Tomorrow', departTime: '14:00', vehicleCategory: 'SEDAN', vehicleModel: 'Maruti Dzire', normalPaise: 420000, driver: 'Ramesh Thakur', rating: 4.8 },
   { id: 'el3', fromCity: 'Dharamshala', toCity: 'Chandigarh', date: 'Day after', departTime: '07:00', vehicleCategory: 'SUV_ERtIGA', vehicleModel: 'Maruti Ertiga', normalPaise: 650000, driver: 'Vikram Rana', rating: 4.7 },
   { id: 'el4', fromCity: 'Chandigarh', toCity: 'Shimla', date: 'Tomorrow', departTime: '06:00', vehicleCategory: 'HATCHBACK', vehicleModel: 'Maruti WagonR', normalPaise: 260000, driver: 'Mohan Lal', rating: 4.6 },
+  { id: 'el5', fromCity: 'Kullu', toCity: 'Chandigarh', date: 'Day after', departTime: '08:00', vehicleCategory: 'SUV_ERtIGA', vehicleModel: 'Maruti Ertiga', normalPaise: 780000, driver: 'Prakash Negi', rating: 4.9 },
+  { id: 'el6', fromCity: 'Dharamshala', toCity: 'Shimla', date: 'Day after', departTime: '10:00', vehicleCategory: 'SEDAN', vehicleModel: 'Hyundai Aura', normalPaise: 690000, driver: 'Kuldeep Rana', rating: 4.6 },
 ].map((d) => ({ ...d, ...emptyLegPricing(d.normalPaise, 30) }));
 
 interface TripState { bookingId: string; status: string; pings: any[]; sosEvents: any[]; startedAt?: string; endedAt?: boolean; shareToken: string; }
@@ -52,6 +54,7 @@ export class PlatformService {
   private tickets: any[] = [];
   private trips = new Map<string, TripState>();
   private wallet = new Map<string, number>();
+  private claimedLegs = new Map<string, any>();
   private coupons: Record<string, any> = {
     GIRIFIRST: { code: 'GIRIFIRST', type: 'PERCENT', value: 1000, maxDiscountPaise: 20000, minBookingTotalPaise: 100000, active: true, description: '10% off first ride (up to ₹200)' },
     STUDENT10: { code: 'STUDENT10', type: 'PERCENT', value: 1000, maxDiscountPaise: 15000, minBookingTotalPaise: 50000, active: true, description: 'Verified students: 10% off (up to ₹150)' },
@@ -76,7 +79,22 @@ export class PlatformService {
     return { data: { ...d, seatsLeft: d.seatsTotal - d.seatsBooked, bookedSeats: seats, amountPaise: d.perSeatPaise * seats, bookingRef: `SS-${randomUUID().slice(0, 6).toUpperCase()}` } };
   }
 
-  listEmptyLegs() { return { data: SEED_EMPTY_LEGS }; }
+  listEmptyLegs() { return { data: SEED_EMPTY_LEGS.filter((l: any) => !this.claimedLegs.has(l.id)) }; }
+
+  returnTripSuggestions(opts: { currentCity: string; homeCity?: string; vehicleCategory?: string }) {
+    if (!opts.currentCity) throw new BadRequestException('currentCity is required');
+    const matches = matchReturnTrips(SEED_EMPTY_LEGS as any, { ...opts, claimedIds: this.claimedLegs.keys() });
+    return { data: matches, meta: { currentCity: opts.currentCity, homeCity: opts.homeCity || 'Chandigarh', count: matches.length } };
+  }
+
+  claimReturnTrip(id: string, body: any) {
+    const leg: any = SEED_EMPTY_LEGS.find((l: any) => l.id === id);
+    if (!leg) throw new NotFoundException('Empty-leg trip not found');
+    if (this.claimedLegs.has(id)) throw new BadRequestException('This return trip has already been claimed');
+    const claim = { legId: id, driverName: body?.driverName || 'Driver', vehicleCategory: body?.vehicleCategory || leg.vehicleCategory, claimedAt: new Date().toISOString(), claimRef: `RT-${randomUUID().slice(0, 6).toUpperCase()}` };
+    this.claimedLegs.set(id, claim);
+    return { data: { ...leg, ...claim } };
+  }
 
   cancellationPreview(amountPaise: number, pickupAt: string, cancelledBy?: any) {
     return { data: computeCancellationRefund({ paidPaise: amountPaise, pickupAt, cancelledBy }) };

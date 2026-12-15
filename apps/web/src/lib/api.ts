@@ -72,6 +72,8 @@ export const api = {
   departures: () => request<any>('/seat-sharing/departures'),
   bookSeat: (id: string, seats = 1) => request<any>(`/seat-sharing/departures/${id}/book`, { method: 'POST', body: JSON.stringify({ seats }) }),
   emptyLegs: () => request<any>('/empty-legs'),
+  returnTrips: (params: { currentCity: string; homeCity?: string; vehicleCategory?: string }) => request<any>(`/driver/return-trips?${new URLSearchParams(Object.entries(params).filter(([, v]) => v) as any)}`),
+  claimReturnTrip: (id: string, body?: any) => request<any>(`/driver/return-trips/${id}/claim`, { method: 'POST', body: JSON.stringify(body || {}) }),
   getTrip: (bookingId: string) => request<any>(`/trips/${bookingId}`),
   tripPing: (bookingId: string, body: any) => request<any>(`/trips/${bookingId}/ping`, { method: 'POST', body: JSON.stringify(body) }),
   tripSos: (bookingId: string, body: any) => request<any>(`/trips/${bookingId}/sos`, { method: 'POST', body: JSON.stringify(body) }),

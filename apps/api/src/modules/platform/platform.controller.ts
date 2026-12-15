@@ -19,6 +19,8 @@ export class PlatformController {
   @Public() @Get('seat-sharing/departures') departures() { return this.svc.listDepartures(); }
   @Public() @Post('seat-sharing/departures/:id/book') bookSeat(@Param('id') id: string, @Body() b: any) { return this.svc.bookSeat(id, Number(b?.seats || 1)); }
   @Public() @Get('empty-legs') emptyLegs() { return this.svc.listEmptyLegs(); }
+  @Public() @Get('driver/return-trips') returnTrips(@Query('currentCity') c: string, @Query('homeCity') h?: string, @Query('vehicleCategory') v?: string) { return this.svc.returnTripSuggestions({ currentCity: c, homeCity: h, vehicleCategory: v }); }
+  @Public() @Post('driver/return-trips/:id/claim') async claimReturnTrip(@Param('id') id: string, @Body() b: any, @Req() r: any) { const out = this.svc.claimReturnTrip(id, b); this.audit.record({ actorId: r.user?.sub, actorPhone: r.user?.phone, actorRole: r.user?.role, action: 'DRIVER_RETURN_CLAIM', resourceType: 'empty_leg', resourceId: id }); return out; }
 
   // Pricing helpers
   @Public() @Get('platform/cancellation-preview') cancellation(@Query('amountPaise') a: string, @Query('pickupAt') p: string, @Query('cancelledBy') c?: string) { return this.svc.cancellationPreview(Number(a || 0), p, c); }

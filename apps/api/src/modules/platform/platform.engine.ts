@@ -113,3 +113,41 @@ export function compareRideOptions(i: CompareInput): CompareOption[] {
 }
 
 function round2(n: number) { return Math.round(n * 100) / 100; }
+
+// ---- Driver return-trip (empty-leg) matching ----
+// Coarse corridor steps toward the Chandigarh hub. Ranking heuristic only —
+// live dispatch still confirms exact driver position/availability.
+const STEPS_TO_HUB: Record<string, number> = {
+  chandigarh: 0, solan: 1, kasauli: 1, mandi: 1, kangra: 1,
+  shimla: 2, kullu: 2, dharamshala: 2, palampur: 2, bir: 2, 'bir billing': 2,
+  manali: 3, kasol: 3, jibhi: 3, dalhousie: 3, kaza: 5, spiti: 5,
+};
+const hubSteps = (city: string) => STEPS_TO_HUB[(city || '').trim().toLowerCase()] ?? 2;
+const normCity = (c?: string) => (c || '').trim().toLowerCase();
+
+export interface ReturnTripLeg { id: string; fromCity: string; toCity: string; vehicleCategory?: string; [k: string]: any }
+export interface ReturnTripMatch { leg: ReturnTripLeg; matchType: 'HOME' | 'TOWARD_HOME' | 'ON_THE_WAY'; score: number; reason: string }
+
+export function matchReturnTrips(
+  legs: ReturnTripLeg[],
+  opts: { currentCity: string; homeCity?: string; vehicleCategory?: string; claimedIds?: Iterable<string> },
+): ReturnTripMatch[] {
+  const current = normCity(opts.currentCity);
+  const home = normCity(opts.homeCity || 'Chandigarh');
+  const claimed = new Set([...(opts.claimedIds || [])].map(String));
+  const out: ReturnTripMatch[] = [];
+  for (const leg of legs) {
+    if (claimed.has(leg.id)) continue;
+    if (opts.vehicleCategory && leg.vehicleCategory && leg.vehicleCategory !== opts.vehicleCategory) continue;
+    const from = normCity(leg.fromCity);
+    const to = normCity(leg.toCity);
+    // Leg must depart from where the driver is now (or a neighbouring town, ≤1 hub-step away).
+    if (from !== current && Math.abs(hubSteps(from) - hubSteps(current)) > 1) continue;
+    const nearbyPenalty = from === current ? 0 : 25; // exact-city pickup preferred over deadheading from a neighbouring town
+    if (to === home) out.push({ leg, matchType: 'HOME', score: 100 - nearbyPenalty, reason: `Heads straight home to ${leg.toCity}` });
+    else if (hubSteps(to) < hubSteps(current)) out.push({ leg, matchType: 'TOWARD_HOME', score: 70 - nearbyPenalty, reason: `Moves you toward ${opts.homeCity || 'Chandigarh'}` });
+    else if (to === 'chandigarh') out.push({ leg, matchType: 'ON_THE_WAY', score: 60 - nearbyPenalty, reason: 'Via the Chandigarh hub — easy to reposition from there' });
+    else out.push({ leg, matchType: 'ON_THE_WAY', score: 35 - nearbyPenalty, reason: 'Paid repositioning run — better than running empty' });
+  }
+  return out.sort((a, b) => b.score - a.score || String(a.leg.date || '').localeCompare(String(b.leg.date || '')) || String(a.leg.departTime || '').localeCompare(String(b.leg.departTime || '')));
+}
