@@ -17,14 +17,16 @@ export function Reveal({ children, className, delay = 0, y = 22, immediate = fal
   if (reduce) {
     return <div className={className}>{children}</div>;
   }
+  const from = { opacity: 0, y, scale: 0.985, filter: 'blur(3px)' };
+  const to = { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' };
   return (
     <motion.div
       className={className}
-      initial={{ opacity: 0, y }}
-      whileInView={immediate ? undefined : { opacity: 1, y: 0 }}
-      animate={immediate ? { opacity: 1, y: 0 } : undefined}
+      initial={from}
+      whileInView={immediate ? undefined : to}
+      animate={immediate ? to : undefined}
       viewport={immediate ? undefined : { once: true, margin: '-60px' }}
-      transition={{ duration: 0.65, delay, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.75, delay, ease: [0.22, 1, 0.36, 1] }}
     >
       {children}
     </motion.div>
@@ -57,8 +59,8 @@ export function StaggerItem({ children, className }: { children: ReactNode; clas
     <motion.div
       className={className}
       variants={{
-        hidden: { opacity: 0, y: 18 },
-        show: { opacity: 1, y: 0, transition: { duration: 0.55, ease: [0.22, 1, 0.36, 1] } },
+        hidden: { opacity: 0, y: 16, scale: 0.99 },
+        show: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.65, ease: [0.22, 1, 0.36, 1] } },
       }}
     >
       {children}

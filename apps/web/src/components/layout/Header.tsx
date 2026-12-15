@@ -6,6 +6,7 @@ import { Menu, X, Phone, MapPin, ChevronRight, Moon, Sun, Globe } from 'lucide-r
 import { useLang, type Lang } from '@/lib/i18n';
 import { useEffect } from 'react';
 import { cn } from '@/lib/utils';
+import { motion, useScroll, useSpring } from 'framer-motion';
 import { api } from '@/lib/api';
 
 const navLinks: { href: string; key: string; flag?: string }[] = [
@@ -32,6 +33,8 @@ export function Header() {
     return () => { alive = false; };
   }, []);
   const visibleLinks = navLinks.filter((l) => !l.flag || flags === null || flags[l.flag] !== false);
+  const { scrollYProgress } = useScroll();
+  const progress = useSpring(scrollYProgress, { stiffness: 120, damping: 26, mass: 0.35 });
   const { lang, setLang, t } = useLang();
   const [dark, setDark] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -47,6 +50,11 @@ export function Header() {
   return (
     <header className={`sticky top-0 z-50 border-b border-[#E8E3DA]/80 bg-[#FCFAF7]/90 backdrop-blur-xl transition-shadow duration-300 ${scrolled ? 'shadow-[0_10px_36px_rgba(18,40,32,0.10)]' : ''}`}>
       <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-brand-600 via-saffron-400 to-coral-400" />
+      <motion.div
+        aria-hidden="true"
+        className="absolute inset-x-0 bottom-0 h-[2px] origin-left bg-gradient-to-r from-brand-500 via-saffron-400 to-coral-400"
+        style={{ scaleX: progress }}
+      />
       <div className="container-page flex h-[72px] items-center justify-between gap-4">
         <Link href="/" className="group flex items-center gap-2.5" aria-label="GiriCab home">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 text-white shadow-sm transition-transform group-hover:scale-[1.02]">

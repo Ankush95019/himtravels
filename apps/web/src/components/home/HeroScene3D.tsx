@@ -235,6 +235,60 @@ function Birds() {
   );
 }
 
+function RouteCurve() {
+  const curve = useMemo(
+    () =>
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-2.7, 0.35, 2.0),
+        new THREE.Vector3(-1.3, 1.35, 1.0),
+        new THREE.Vector3(0.3, 1.8, -0.1),
+        new THREE.Vector3(1.8, 1.25, -0.9),
+        new THREE.Vector3(2.9, 0.45, -1.4),
+      ]),
+    [],
+  );
+  const pulses = [useRef<any>(null), useRef<any>(null)];
+  useFrame((state) => {
+    const t = state.clock.elapsedTime * 0.07;
+    pulses.forEach((ref, i) => {
+      if (ref.current) {
+        const p = curve.getPointAt((t + i * 0.5) % 1);
+        ref.current.position.copy(p);
+      }
+    });
+  });
+  const Pin = ({ at, color }: { at: [number, number, number]; color: string }) => (
+    <Float speed={1.6} rotationIntensity={0.15} floatIntensity={0.5}>
+      <group position={at}>
+        <mesh position={[0, 0.14, 0]}>
+          <sphereGeometry args={[0.09, 16, 16]} />
+          <meshStandardMaterial color={color} roughness={0.35} emissive={color} emissiveIntensity={0.35} />
+        </mesh>
+        <mesh position={[0, -0.03, 0]} rotation={[Math.PI, 0, 0]}>
+          <coneGeometry args={[0.07, 0.18, 16]} />
+          <meshStandardMaterial color={color} roughness={0.4} />
+        </mesh>
+      </group>
+    </Float>
+  );
+  return (
+    <group>
+      <mesh>
+        <tubeGeometry args={[curve, 72, 0.032, 8, false]} />
+        <meshStandardMaterial color="#F2A93B" emissive="#E8912A" emissiveIntensity={0.55} roughness={0.4} transparent opacity={0.92} />
+      </mesh>
+      {pulses.map((ref, i) => (
+        <mesh key={i} ref={ref}>
+          <sphereGeometry args={[0.075, 16, 16]} />
+          <meshBasicMaterial color="#FFE3AE" />
+        </mesh>
+      ))}
+      <Pin at={[-2.7, 0.42, 2.0]} color="#1E6A50" />
+      <Pin at={[2.9, 0.52, -1.4]} color="#F2A93B" />
+    </group>
+  );
+}
+
 function SceneContents() {
   const group = useRef<any>(null);
   const pointer = useRef({ x: 0, y: 0 });
@@ -261,6 +315,7 @@ function SceneContents() {
 
       <Road />
       <Cab />
+      <RouteCurve />
 
       {/* Mountains back layer */}
       <Mountain position={[-5.5, 1.2, -5.5]} scale={1.8} color="#8FA89A" />
