@@ -5,13 +5,14 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   ArrowLeft, CheckCircle2, Shield, Lock, Phone, User, Mail, MapPin,
-  MessageSquare, Plane, Tag, ChevronRight, AlertCircle, CreditCard, Banknote, Wallet
+  MessageSquare, Plane, Tag, ChevronRight, AlertCircle, CreditCard, Banknote, Wallet, Loader2
 } from 'lucide-react';
 import { ADD_ONS, getFareRule, getLocationById, findRoute, VEHICLE_CATEGORIES } from '@/lib/data';
 import { computeFare } from '@/lib/pricing';
 import { formatPaise, formatDateTime, formatKm, formatDuration, cn } from '@/lib/utils';
 import { useAppStore, type BookingRecord } from '@/lib/store';
 import { api, isApiEnabled } from '@/lib/api';
+import { AnimatePresence, motion } from 'framer-motion';
 
 function makeBookingNumber() {
   const d = new Date();
@@ -88,6 +89,8 @@ export default function BookPage() {
   const [agreed, setAgreed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const clearErr = (key: string) =>
+    setErrors((prev) => (prev[key] ? { ...prev, [key]: '' } : prev));
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const fromLoc = getLocationById(search.fromId);
@@ -301,7 +304,7 @@ export default function BookPage() {
           <div className="space-y-6 lg:col-span-8">
             {/* Trip summary */}
             <div className="card p-5 sm:p-6">
-              <div className="flex items-start justify-between gap-4">
+              <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-[#7A8783]">Your trip</p>
                   <h2 className="mt-1 font-display text-xl font-semibold text-ink-950">
@@ -316,6 +319,10 @@ export default function BookPage() {
                   <p className="text-xs text-brand-700">{vehicle.name}</p>
                   <p className="text-sm font-semibold text-brand-800">{formatKm(route.distanceMeters)} · ~{formatDuration(route.durationSeconds)}</p>
                 </div>
+                <div className="rounded-xl bg-saffron-50 px-3 py-2 text-right ring-1 ring-saffron-100 dark:bg-saffron-500/10 dark:ring-saffron-400/20">
+                  <p className="text-xs text-saffron-700 dark:text-saffron-300">Total fare</p>
+                  <p className="text-sm font-bold tabular-nums text-ink-950">{formatPaise(fare.totalPaise)}</p>
+                </div>
               </div>
             </div>
 
@@ -329,7 +336,7 @@ export default function BookPage() {
                   <label className="label-text" htmlFor="name">Full name *</label>
                   <div className="relative">
                     <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7A8783]" />
-                    <input id="name" className={cn('input-field pl-10', errors.name && 'border-red-300 ring-red-100')} placeholder="Your name" value={traveller.name} onChange={(e) => setTraveller({ name: e.target.value })} />
+                    <input id="name" autoComplete="name" className={cn('input-field pl-10', errors.name && 'border-red-300 ring-red-100')} placeholder="Your name" value={traveller.name} onChange={(e) => { setTraveller({ name: e.target.value }); clearErr('name'); }} />
                   </div>
                   {errors.name && <p className="mt-1 text-xs text-red-600">{errors.name}</p>}
                 </div>
@@ -337,7 +344,7 @@ export default function BookPage() {
                   <label className="label-text" htmlFor="phone">Mobile number *</label>
                   <div className="relative">
                     <Phone className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7A8783]" />
-                    <input id="phone" className={cn('input-field pl-10', errors.phone && 'border-red-300 ring-red-100')} placeholder="10-digit mobile number" value={traveller.phone} onChange={(e) => setTraveller({ phone: e.target.value })} />
+                    <input id="phone" autoComplete="tel" inputMode="tel" className={cn('input-field pl-10', errors.phone && 'border-red-300 ring-red-100')} placeholder="10-digit mobile number" value={traveller.phone} onChange={(e) => { setTraveller({ phone: e.target.value }); clearErr('phone'); }} />
                   </div>
                   {errors.phone && <p className="mt-1 text-xs text-red-600">{errors.phone}</p>}
                 </div>
@@ -345,7 +352,7 @@ export default function BookPage() {
                   <label className="label-text" htmlFor="email">Email (for invoice)</label>
                   <div className="relative">
                     <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7A8783]" />
-                    <input id="email" type="email" className={cn('input-field pl-10', errors.email && 'border-red-300 ring-red-100')} placeholder="you@example.com" value={traveller.email} onChange={(e) => setTraveller({ email: e.target.value })} />
+                    <input id="email" type="email" autoComplete="email" inputMode="email" className={cn('input-field pl-10', errors.email && 'border-red-300 ring-red-100')} placeholder="you@example.com" value={traveller.email} onChange={(e) => { setTraveller({ email: e.target.value }); clearErr('email'); }} />
                   </div>
                   {errors.email && <p className="mt-1 text-xs text-red-600">{errors.email}</p>}
                 </div>
@@ -353,7 +360,7 @@ export default function BookPage() {
                   <label className="label-text" htmlFor="flight">Flight / train no. (optional)</label>
                   <div className="relative">
                     <Plane className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7A8783]" />
-                    <input id="flight" className="input-field pl-10" placeholder="e.g. 6E 2142 / 12011" value={traveller.flightNumber} onChange={(e) => setTraveller({ flightNumber: e.target.value })} />
+                    <input id="flight" autoCapitalize="characters" className="input-field pl-10" placeholder="e.g. 6E 2142 / 12011" value={traveller.flightNumber} onChange={(e) => setTraveller({ flightNumber: e.target.value })} />
                   </div>
                   <p className="mt-1 text-[11px] text-[#7A8783]">We’ll track delays for airport/railway pickups.</p>
                 </div>
@@ -361,7 +368,7 @@ export default function BookPage() {
                   <label className="label-text" htmlFor="pickupAddr">Pickup address / landmark *</label>
                   <div className="relative">
                     <MapPin className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-[#7A8783]" />
-                    <input id="pickupAddr" className={cn('input-field pl-10', errors.pickupAddress && 'border-red-300 ring-red-100')} placeholder="House no., hotel, gate, landmark..." value={traveller.pickupAddress} onChange={(e) => setTraveller({ pickupAddress: e.target.value })} />
+                    <input id="pickupAddr" className={cn('input-field pl-10', errors.pickupAddress && 'border-red-300 ring-red-100')} placeholder="House no., hotel, gate, landmark..." value={traveller.pickupAddress} onChange={(e) => { setTraveller({ pickupAddress: e.target.value }); clearErr('pickupAddress'); }} />
                   </div>
                   {errors.pickupAddress && <p className="mt-1 text-xs text-red-600">{errors.pickupAddress}</p>}
                 </div>
@@ -391,7 +398,7 @@ export default function BookPage() {
                   const active = addOns.includes(a.code);
                   return (
                     <label key={a.code} className={cn('flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-all', active ? 'border-brand-300 bg-brand-50/60 ring-1 ring-brand-200' : 'border-[#E6E2DA] bg-white hover:border-brand-200')}>
-                      <input type="checkbox" checked={active} onChange={() => toggleAddOn(a.code)} className="mt-1 h-4 w-4 rounded border-[#C9D2CD] text-brand-600 focus:ring-brand-500" />
+                      <input type="checkbox" checked={active} onChange={() => toggleAddOn(a.code)} className="mt-0.5 h-5 w-5 flex-none rounded border-[#C9D2CD] text-brand-600 focus:ring-brand-500" />
                       <div className="flex-1">
                         <div className="flex items-start justify-between gap-2">
                           <p className="text-sm font-medium text-ink-900">{a.label}</p>
@@ -433,20 +440,33 @@ export default function BookPage() {
             {/* Terms */}
             <div className="card p-5 sm:p-6">
               <label className="flex items-start gap-3">
-                <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-1 h-4 w-4 rounded border-[#C9D2CD] text-brand-600 focus:ring-brand-500" />
+                <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 h-5 w-5 flex-none rounded border-[#C9D2CD] text-brand-600 focus:ring-brand-500" />
                 <span className="text-sm leading-6 text-[#5A6A66]">
                   I agree to the <Link href="/policies/terms" className="font-medium text-brand-700 underline underline-offset-2">Terms of Service</Link>, <Link href="/policies/privacy" className="font-medium text-brand-700 underline underline-offset-2">Privacy Policy</Link> and <Link href="/policies/cancellation" className="font-medium text-brand-700 underline underline-offset-2">Cancellation Policy</Link>.
                 </span>
               </label>
               {errors.agreed && <p className="mt-2 text-xs text-red-600">{errors.agreed}</p>}
-              {submitError && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{submitError}</p>}
+              <AnimatePresence initial={false}>
+                {submitError && (
+                  <motion.div
+                    key="submit-error"
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+                    className="overflow-hidden"
+                  >
+                    <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 ring-1 ring-red-100 dark:bg-red-500/10 dark:text-red-200" role="alert">{submitError}</p>
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
               <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs text-[#6B7C76]">
                   <span className="font-medium text-ink-900">Secure booking:</span> Your booking is created via the GiriCab API when available (mock payment if Razorpay keys are not configured), with automatic fallback to local demo mode.
                 </p>
                 <button type="submit" disabled={submitting} className="btn-accent min-w-[220px]">
-                  {submitting ? 'Confirming...' : paymentType === 'PAY_DRIVER' ? 'Confirm booking' : `Pay ${formatPaise(paymentType === 'FULL' ? fare.totalPaise : fare.advancePaise)} & confirm`}
+                  {submitting ? (<><Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Confirming…</>) : paymentType === 'PAY_DRIVER' ? 'Confirm booking' : `Pay ${formatPaise(paymentType === 'FULL' ? fare.totalPaise : fare.advancePaise)} & confirm`}
                   {!submitting && <ChevronRight className="h-4 w-4" />}
                 </button>
               </div>

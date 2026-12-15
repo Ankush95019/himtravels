@@ -9,6 +9,7 @@ import { GrowthModule } from './modules/growth/growth.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { LaunchModule } from './modules/launch/launch.module';
 import { FlagsModule } from './modules/flags/flags.module';
+import { SettingsModule } from './modules/settings/settings.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -28,6 +29,7 @@ import { AuditModule } from './common/audit.module';
     BookingsModule,
     PlatformModule,
     GrowthModule,
+    SettingsModule,
     AnalyticsModule,
     LaunchModule,
     FlagsModule,

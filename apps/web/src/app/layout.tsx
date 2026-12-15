@@ -4,6 +4,7 @@ import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
 import { LanguageProvider } from '@/lib/i18n';
 import { MobileCtaBar } from '@/components/ui/MobileCtaBar';
+import { MaintenanceGate } from '@/components/layout/MaintenanceGate';
 
 // Fonts: system stacks defined in globals.css (--font-sans / --font-display).
 // This avoids a hard build-time/runtime dependency on Google Fonts, keeps
@@ -47,7 +48,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: `if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))}` }} />
         <LanguageProvider>
           <Header />
-          <main className="min-h-[calc(100vh-80px)]">{children}</main>
+          <main className="min-h-[calc(100vh-80px)]"><MaintenanceGate>{children}</MaintenanceGate></main>
           <Footer />
           <MobileCtaBar />
         </LanguageProvider>

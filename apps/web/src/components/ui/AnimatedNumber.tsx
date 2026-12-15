@@ -13,12 +13,15 @@ export function AnimatedNumber({
   prefix = '',
   suffix = '',
   duration = 1400,
+  grouped = false,
 }: {
   value: number;
   decimals?: number;
   prefix?: string;
   suffix?: string;
   duration?: number;
+  /** Format with en-IN thousands separators (e.g. ₹12,34,567.00). */
+  grouped?: boolean;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
   const inView = useInView(ref, { once: true, margin: '-40px' });
@@ -46,7 +49,9 @@ export function AnimatedNumber({
   return (
     <span ref={ref}>
       {prefix}
-      {display.toFixed(decimals)}
+      {grouped
+        ? display.toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
+        : display.toFixed(decimals)}
       {suffix}
     </span>
   );

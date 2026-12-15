@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Car, CalendarCheck, IndianRupee, AlertTriangle, Clock, MapPin, ShieldCheck, Activity } from 'lucide-react';
+import { ArrowRight, Car, CalendarCheck, IndianRupee, AlertTriangle, Clock, MapPin, ShieldCheck, Activity, SlidersHorizontal } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
 import { useHydrated } from '@/lib/use-hydrated';
 import { formatPaise, formatDateTime } from '@/lib/utils';
 import { api, isApiEnabled } from '@/lib/api';
 import { Reveal, Stagger, StaggerItem } from '@/components/ui/Reveal';
+import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 
 type Row = {
   bookingNumber: string;
@@ -32,6 +33,16 @@ export default function AdminDashboard() {
   const storeBookings = useAppStore((s) => s.bookings);
   const [apiRows, setApiRows] = useState<Row[]>([]);
   const [audit, setAudit] = useState<any[]>([]);
+  const [pub, setPub] = useState<any>(null);
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .getPublicSettings()
+      .then((r: any) => { if (alive && r?.data) setPub(r.data); })
+      .catch(() => { /* defaults shown */ });
+    return () => { alive = false; };
+  }, []);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -89,9 +100,9 @@ export default function AdminDashboard() {
     const confirmed = source.filter((b) => b.status === 'CONFIRMED' || b.status === 'DRIVER_ASSIGNED').length;
     const revenue = source.filter((b) => !String(b.status).startsWith('CANCELLED')).reduce((s, b) => s + (b.total || 0), 0);
     return [
-      { label: "Today's bookings", value: String(source.length), sub: apiRows.length > 0 ? 'Live from API' : 'Demo + local', icon: CalendarCheck, tone: 'text-brand-700 bg-brand-50', ring: 'ring-brand-100' },
-      { label: 'Active trips', value: String(active), sub: `${confirmed} confirmed/assigned`, icon: Car, tone: 'text-saffron-700 bg-saffron-50', ring: 'ring-saffron-100' },
-      { label: 'Revenue (shown)', value: formatPaise(revenue), sub: 'Gross fare total', icon: IndianRupee, tone: 'text-emerald-700 bg-emerald-50', ring: 'ring-emerald-100' },
+      { label: "Today's bookings", value: <AnimatedNumber value={source.length} />, sub: apiRows.length > 0 ? 'Live from API' : 'Demo + local', icon: CalendarCheck, tone: 'text-brand-700 bg-brand-50', ring: 'ring-brand-100' },
+      { label: 'Active trips', value: <AnimatedNumber value={active} />, sub: `${confirmed} confirmed/assigned`, icon: Car, tone: 'text-saffron-700 bg-saffron-50', ring: 'ring-saffron-100' },
+      { label: 'Revenue (shown)', value: <AnimatedNumber value={revenue / 100} decimals={2} grouped prefix="₹" />, sub: 'Gross fare total', icon: IndianRupee, tone: 'text-emerald-700 bg-emerald-50', ring: 'ring-emerald-100' },
       { label: 'System', value: apiRows.length > 0 ? 'Live' : 'Demo', sub: loading ? 'Refreshing…' : 'API connection ready', icon: apiRows.length > 0 ? Activity : AlertTriangle, tone: apiRows.length > 0 ? 'text-sky-700 bg-sky-50' : 'text-amber-700 bg-amber-50', ring: apiRows.length > 0 ? 'ring-sky-100' : 'ring-amber-100' },
     ];
   }, [apiRows, all, loading]);
@@ -148,7 +159,7 @@ export default function AdminDashboard() {
                         <p className="font-mono text-xs font-semibold text-ink-900">{r.bookingNumber}</p>
                         <p className="mt-0.5 text-[11px] text-[#7A8783]">{r.vehicle} · {r.driver}</p>
                       </td>
-                      <td className="px-5 py-3 text-[#4D5F59]"><span className="line-clamp-1">{r.route}</span></td>
+                      <td className="px-5 py-3 text-[#4D5F59]"><span className="line-clamp-1" title={r.route}>{r.route}</span></td>
                       <td className="px-5 py-3 text-[#5A6A66] whitespace-nowrap text-xs">{formatDateTime(r.pickup)}</td>
                       <td className="px-5 py-3 font-semibold text-ink-900 whitespace-nowrap">{formatPaise(r.total)}</td>
                       <td className="px-5 py-3"><StatusPill status={r.status} /></td>
@@ -162,6 +173,38 @@ export default function AdminDashboard() {
 
         <Reveal delay={0.08} className="xl:col-span-4">
           <div className="space-y-6">
+            <div className="card border-[#E3DDD2] bg-white/85 p-5 shadow-[0_10px_30px_rgba(22,34,29,0.05)] backdrop-blur">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-ink-950">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-brand-100 to-brand-200/60 text-brand-700 ring-1 ring-brand-200"><SlidersHorizontal className="h-4 w-4" aria-hidden /></span>
+                  Site control
+                </h2>
+                <Link href="/admin/settings" className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-sm font-semibold text-brand-700 transition hover:bg-brand-50 hover:text-brand-800">
+                  Manage <ArrowRight className="h-4 w-4" aria-hidden />
+                </Link>
+              </div>
+              <ul className="mt-4 space-y-2.5 text-sm">
+                <li className="flex items-center justify-between gap-3">
+                  <span className="text-[#5A6A66]">New bookings</span>
+                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${pub?.bookingsOpen === false ? 'bg-amber-50 text-amber-700 ring-amber-200' : 'bg-emerald-50 text-emerald-700 ring-emerald-200'}`}>
+                    {pub?.bookingsOpen === false ? 'Paused' : 'Open'}
+                  </span>
+                </li>
+                <li className="flex items-center justify-between gap-3">
+                  <span className="text-[#5A6A66]">Maintenance mode</span>
+                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${pub?.maintenanceMode ? 'bg-red-50 text-red-700 ring-red-200' : 'bg-emerald-50 text-emerald-700 ring-emerald-200'}`}>
+                    {pub?.maintenanceMode ? 'ON — site down' : 'Off — site live'}
+                  </span>
+                </li>
+                <li className="flex items-center justify-between gap-3">
+                  <span className="text-[#5A6A66]">Announcement bar</span>
+                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${pub?.announcementEnabled ? 'bg-saffron-50 text-saffron-700 ring-saffron-200' : 'bg-sand-100 text-[#5A6A66] ring-[#E3DED2]'}`}>
+                    {pub?.announcementEnabled ? 'Live' : 'Hidden'}
+                  </span>
+                </li>
+              </ul>
+            </div>
+
             <div className="card border-[#E3DDD2] bg-white/85 p-5 shadow-[0_10px_30px_rgba(22,34,29,0.05)] backdrop-blur">
               <h2 className="font-display text-lg font-semibold text-ink-950">Ops snapshot</h2>
               <ul className="mt-4 space-y-4 text-sm">

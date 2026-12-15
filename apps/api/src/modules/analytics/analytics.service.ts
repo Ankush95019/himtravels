@@ -1,8 +1,9 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { BookingsService } from '../bookings/bookings.service';
 import { PlatformService } from '../platform/platform.service';
 import { GrowthService } from '../growth/growth.service';
 import { buildAnalyticsOverview } from './analytics.engine';
+import { SettingsService } from '../settings/settings.service';
 
 @Injectable()
 export class AnalyticsService {
@@ -10,6 +11,7 @@ export class AnalyticsService {
     @Inject(BookingsService) private readonly bookingsSvc: BookingsService,
     @Inject(PlatformService) private readonly platformSvc: PlatformService,
     @Inject(GrowthService) private readonly growthSvc: GrowthService,
+    @Optional() @Inject(SettingsService) private readonly settingsSvc: SettingsService | null = null,
   ) {}
 
   async overview() {
@@ -23,6 +25,7 @@ export class AnalyticsService {
     const legsRes: any = this.platformSvc.listEmptyLegs();
 
     const data = buildAnalyticsOverview({
+      commissionPct: this.settingsSvc?.getSettings().commissionPercent,
       bookings: bookingsRes?.data ?? [],
       drivers: driversRes?.data ?? [],
       demand: demandRes?.data ?? [],
