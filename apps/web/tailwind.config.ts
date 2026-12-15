@@ -74,7 +74,7 @@ const config: Config = {
         'glow-brand': '0 0 0 1px rgba(30, 106, 80, 0.18), 0 10px 36px rgba(30, 106, 80, 0.14)',
       },
       backgroundImage: {
-        'hero-gradient': 'linear-gradient(180deg, #FFF6E8 0%, #F3F8F4 38%, #FCFAF7 100%)',
+        'hero-gradient': 'linear-gradient(180deg, #FFEEDC 0%, #FDF0E2 22%, #E9F3E9 52%, #FCFAF7 100%)',
         'mountain-mist': 'linear-gradient(180deg, rgba(243,248,244,0) 0%, rgba(243,248,244,0.85) 60%, #FCFAF7 100%)',
         'dawn-glow': 'radial-gradient(ellipse at top right, rgba(242,169,59,0.22), transparent 55%), radial-gradient(ellipse at left, rgba(30,106,80,0.10), transparent 50%)',
       },

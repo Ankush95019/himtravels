@@ -7,6 +7,7 @@ import { formatKm, formatDuration, formatPaise } from '@/lib/utils';
 import { computeFare } from '@/lib/pricing';
 import { getFareRule } from '@/lib/data';
 import { Reveal, Stagger, StaggerItem } from '@/components/ui/Reveal';
+import { RouteArtwork } from '@/components/home/RouteArtwork';
 
 export function PopularRoutes() {
   const routes = getPopularRoutes().slice(0, 6);
@@ -22,7 +23,7 @@ export function PopularRoutes() {
           <Reveal>
             <div>
               <span className="eyebrow">
-                <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-saffron-400 align-middle" />
+                <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-saffron-400 align-middle animate-pulse-soft" />
                 Popular routes
               </span>
               <h2 className="mt-4 font-display text-3xl font-semibold tracking-tight text-ink-950 sm:text-4xl">
@@ -63,7 +64,7 @@ export function PopularRoutes() {
                   className="group card flex h-full flex-col overflow-hidden transition-all duration-300 hover:-translate-y-1.5 hover:shadow-lift hover:border-brand-200/80"
                 >
                   <div className="relative h-40 overflow-hidden bg-gradient-to-br from-brand-100 via-[#E8F1EC] to-saffron-50">
-                    <RouteIllustration from={from.name} to={to.name} />
+                    <RouteArtwork from={from.name} to={to.name} />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/[0.06] to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
                     {route.isHillRoute && (
                       <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-brand-700 shadow-sm backdrop-blur ring-1 ring-black/5">
@@ -119,38 +120,5 @@ export function PopularRoutes() {
         </Stagger>
       </div>
     </section>
-  );
-}
-
-function RouteIllustration({ from, to }: { from: string; to: string }) {
-  const gradId = `rg-${from.replace(/[^a-z]/gi, '').slice(0, 4)}-${to.replace(/[^a-z]/gi, '').slice(0, 4)}`;
-  return (
-    <div className="absolute inset-0 transition-transform duration-700 group-hover:scale-[1.03]">
-      <svg className="absolute inset-0 h-full w-full" viewBox="0 0 400 160" preserveAspectRatio="none" aria-hidden="true">
-        <defs>
-          <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#D9EDE4" />
-            <stop offset="55%" stopColor="#EDF4EF" />
-            <stop offset="100%" stopColor="#F6E7D1" />
-          </linearGradient>
-        </defs>
-        <rect width="400" height="160" fill={`url(#${gradId})`} />
-        <path d="M0 140L40 110L90 125L140 80L200 100L260 55L320 75L360 40L400 55V160H0Z" fill="#1F5C45" fillOpacity="0.09" />
-        <path d="M0 160L50 130L110 145L170 100L240 120L300 75L360 95L400 70V160H0Z" fill="#1F5C45" fillOpacity="0.06" />
-        <path d="M30 130C90 120 130 135 180 110C230 85 290 100 340 75C360 65 380 60 395 55" stroke="#A8C7BA" strokeWidth="7" strokeLinecap="round" />
-        <path d="M30 130C90 120 130 135 180 110C230 85 290 100 340 75C360 65 380 60 395 55" stroke="white" strokeWidth="1.5" strokeDasharray="5 7" strokeLinecap="round" />
-        <circle cx="30" cy="130" r="6" fill="#1F5C45" />
-        <circle cx="30" cy="130" r="2.5" fill="white" />
-        <circle cx="395" cy="55" r="6" fill="#E8A44A" />
-        <circle cx="395" cy="55" r="2.5" fill="white" />
-        {/* decorative sun */}
-        <circle cx="340" cy="30" r="14" fill="#F4D49A" fillOpacity="0.55" />
-        <circle cx="340" cy="30" r="8" fill="#F2C97A" fillOpacity="0.55" />
-      </svg>
-      <div className="absolute bottom-3 left-4 right-4 flex items-end justify-between">
-        <span className="max-w-[42%] truncate rounded-md bg-white/90 px-2 py-1 text-[10px] font-semibold text-brand-800 shadow-sm backdrop-blur">{from}</span>
-        <span className="max-w-[42%] truncate rounded-md bg-white/90 px-2 py-1 text-[10px] font-semibold text-[#8A5A1E] shadow-sm backdrop-blur">{to}</span>
-      </div>
-    </div>
   );
 }

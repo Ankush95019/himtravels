@@ -35,7 +35,7 @@ export function Testimonials() {
         <Reveal>
           <div className="mx-auto max-w-2xl text-center">
             <span className="eyebrow">
-              <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-saffron-400 align-middle" />
+              <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-saffron-400 align-middle animate-pulse-soft" />
               Travellers trust GiriCab
             </span>
             <h2 className="mt-4 font-display text-3xl font-semibold tracking-tight text-ink-950 sm:text-4xl">

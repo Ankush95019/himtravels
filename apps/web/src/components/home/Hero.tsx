@@ -85,7 +85,7 @@ export function Hero() {
 
             <h1 className="mt-5 max-w-2xl font-display text-4xl font-semibold leading-[1.06] tracking-tight text-ink-950 sm:text-5xl lg:text-[58px]">
               Hill rides,{' '}
-              <span className="relative inline-block text-brand-700">
+              <span className="relative inline-block bg-gradient-to-r from-brand-700 via-brand-600 to-saffron-600 bg-clip-text text-transparent">
                 done right.
                 <svg className="absolute -bottom-1 left-0 w-full" height="10" viewBox="0 0 200 10" preserveAspectRatio="none" aria-hidden="true">
                   <path d="M0 7C40 2 80 2 120 5C160 8 180 6 200 4" fill="none" stroke="#E8A44A" strokeWidth="3" strokeLinecap="round" />

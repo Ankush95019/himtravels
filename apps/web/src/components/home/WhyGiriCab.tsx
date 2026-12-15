@@ -19,37 +19,37 @@ const features = [
     icon: BadgeIndianRupee,
     title: 'All-inclusive price lock',
     description: 'Tolls, state tax, driver allowance and night charges are shown before you pay. The price you book is the price you pay.',
-    tone: 'bg-saffron-50 text-saffron-600 border-saffron-100',
+    tone: 'bg-gradient-to-br from-saffron-100 to-saffron-200/70 text-saffron-700 border-saffron-200 shadow-sm',
   },
   {
     icon: Mountain,
     title: 'Hill-certified drivers',
     description: 'Drivers verified for mountain experience — smooth driving, curve discipline, and snow-ready when the season demands it.',
-    tone: 'bg-brand-50 text-brand-700 border-brand-100',
+    tone: 'bg-gradient-to-br from-brand-100 to-brand-200/60 text-brand-700 border-brand-200 shadow-sm',
   },
   {
     icon: ShieldCheck,
     title: 'Backup driver guarantee',
     description: 'If a driver cancels, we auto-reassign. No last-minute scrambling. Your trip is our responsibility.',
-    tone: 'bg-emerald-50 text-emerald-700 border-emerald-100',
+    tone: 'bg-gradient-to-br from-emerald-100 to-emerald-200/60 text-emerald-700 border-emerald-200 shadow-sm',
   },
   {
     icon: Wallet,
     title: 'Fair one-way pricing',
     description: 'Pay for the trip you take, not a forced round trip. We match return legs to keep one-way fares honest.',
-    tone: 'bg-amber-50 text-amber-700 border-amber-100',
+    tone: 'bg-gradient-to-br from-amber-100 to-amber-200/60 text-amber-700 border-amber-200 shadow-sm',
   },
   {
     icon: CloudSun,
     title: 'Live road & weather alerts',
     description: 'Kiratpur–Manali, Shimla highway, Atal Tunnel — we track conditions and alert you before you get stuck.',
-    tone: 'bg-sky-50 text-sky-700 border-sky-100',
+    tone: 'bg-gradient-to-br from-sky-100 to-sky-200/60 text-sky-700 border-sky-200 shadow-sm',
   },
   {
     icon: Car,
     title: 'The car you booked',
     description: 'Real photos, model year, boot space and a pre-trip checklist. No "or similar" surprises at pickup.',
-    tone: 'bg-stone-50 text-stone-700 border-stone-200',
+    tone: 'bg-gradient-to-br from-stone-100 to-stone-200/70 text-stone-700 border-stone-200 shadow-sm',
   },
 ];
 
@@ -69,7 +69,7 @@ export function WhyGiriCab() {
           <div className="lg:col-span-4">
             <Reveal>
               <span className="eyebrow">
-                <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-saffron-400 align-middle" />
+                <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-saffron-400 align-middle animate-pulse-soft" />
                 Why GiriCab
               </span>
               <h2 className="mt-4 font-display text-3xl font-semibold tracking-tight text-ink-950 sm:text-4xl">
@@ -102,7 +102,7 @@ export function WhyGiriCab() {
             <Stagger className="grid gap-4 sm:grid-cols-2">
               {features.map((f) => (
                 <StaggerItem key={f.title}>
-                  <div className="group h-full rounded-2xl border border-[#E8E5DE] bg-sand-50/50 p-5 transition-all duration-300 hover:-translate-y-1 hover:border-brand-200 hover:bg-white hover:shadow-lift">
+                  <div className="group h-full rounded-2xl border border-[#E8E5DE] bg-sand-50/50 p-5 transition-all duration-300 hover:-translate-y-1 hover:border-brand-200 hover:bg-white hover:shadow-glow-brand">
                     <div className={`inline-flex h-11 w-11 items-center justify-center rounded-xl border ${f.tone} transition-transform duration-300 group-hover:scale-110 group-hover:rotate-[-3deg]`}>
                       <f.icon className="h-5 w-5" />
                     </div>
