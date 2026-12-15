@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { MapPin, Phone } from 'lucide-react';
+import { api } from '@/lib/api';
 
 /**
  * Mobile sticky bottom action bar (Call + Book) that slides up after
@@ -13,6 +14,16 @@ import { MapPin, Phone } from 'lucide-react';
  */
 export function MobileCtaBar() {
   const [show, setShow] = useState(false);
+  const [maintenance, setMaintenance] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .getPublicSettings()
+      .then((r: any) => { if (alive && r?.data) setMaintenance(!!r.data.maintenanceMode); })
+      .catch(() => { /* fail-open */ });
+    return () => { alive = false; };
+  }, []);
   const reduce = useReducedMotion();
   const pathname = usePathname() || '';
 
@@ -24,7 +35,7 @@ export function MobileCtaBar() {
   }, []);
 
   const hidden =
-    pathname.startsWith('/admin') || pathname.startsWith('/driver') || pathname === '/search';
+    maintenance || pathname.startsWith('/admin') || pathname.startsWith('/driver') || pathname === '/search';
 
   return (
     <AnimatePresence>

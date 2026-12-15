@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
-  Phone, MapPin, ChevronRight, Moon, Sun, Globe,
+  Phone, MapPin, ChevronRight, Moon, Sun, Globe, Megaphone, X,
   Route as RouteIcon, BadgePercent, CloudSun, Users, HeartPulse, TicketCheck, LifeBuoy,
 } from 'lucide-react';
 import { useLang, type Lang } from '@/lib/i18n';
@@ -37,6 +37,27 @@ export function Header() {
         if (alive && r?.data?.flags) setFlags(r.data.flags);
       } catch { /* fail-open: show all nav entries */ }
     })();
+    return () => { alive = false; };
+  }, []);
+
+  const [announce, setAnnounce] = useState<string | null>(null);
+  const [annDismissed, setAnnDismissed] = useState(false);
+  const [supportPhone, setSupportPhone] = useState('+91 98000 00000');
+  useEffect(() => {
+    let alive = true;
+    api
+      .getPublicSettings()
+      .then((r: any) => {
+        if (!alive || !r?.data) return;
+        if (typeof r.data.supportPhone === 'string' && r.data.supportPhone.trim()) setSupportPhone(r.data.supportPhone);
+        if (r.data.announcementEnabled && typeof r.data.announcementText === 'string' && r.data.announcementText.trim()) {
+          setAnnounce(r.data.announcementText);
+          try {
+            if (localStorage.getItem(`giricab_ann_${r.data.announcementText}`) === '1') setAnnDismissed(true);
+          } catch { /* ignore */ }
+        }
+      })
+      .catch(() => { /* fail-open: no bar, default phone */ });
     return () => { alive = false; };
   }, []);
 
@@ -88,6 +109,26 @@ export function Header() {
   };
 
   return (
+    <>
+      {announce && !annDismissed && (
+        <div className="relative z-40 bg-gradient-to-r from-brand-800 via-brand-700 to-brand-800 px-4 py-2 text-center text-[13px] font-medium text-white shadow-sm">
+          <p className="mx-auto flex max-w-4xl items-center justify-center gap-2 pr-6">
+            <Megaphone className="h-4 w-4 flex-none text-saffron-300" aria-hidden />
+            <span className="line-clamp-2">{announce}</span>
+          </p>
+          <button
+            type="button"
+            aria-label="Dismiss announcement"
+            onClick={() => {
+              setAnnDismissed(true);
+              try { localStorage.setItem(`giricab_ann_${announce}`, '1'); } catch { /* ignore */ }
+            }}
+            className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-white/80 transition hover:bg-white/15 hover:text-white"
+          >
+            <X className="h-4 w-4" aria-hidden />
+          </button>
+        </div>
+      )}
     <header className={cn(
       'sticky top-0 z-50 border-b border-[#E8E3DA]/80 bg-[#FCFAF7]/90 backdrop-blur-xl transition-shadow duration-300 dark:border-white/10 dark:bg-[#0E1714]/90',
       scrolled && 'shadow-[0_10px_36px_rgba(18,40,32,0.10)]',
@@ -168,11 +209,11 @@ export function Header() {
             </AnimatePresence>
           </motion.button>
           <a
-            href="tel:+919800000000"
+            href={`tel:${supportPhone.replace(/[^+\d]/g, '')}`}
             className="group flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-medium text-[#4D5F59] transition-colors hover:text-brand-700 dark:text-[#B9CBC2] dark:hover:text-brand-200"
           >
             <Phone className="h-4 w-4 text-brand-600 transition-transform duration-300 group-hover:-rotate-12 group-hover:scale-110" aria-hidden />
-            <span className="hidden xl:inline">+91 98000 00000</span>
+            <span className="hidden xl:inline">{supportPhone}</span>
           </a>
           <Link href="/search" className="btn-primary">
             <MapPin className="h-4 w-4" aria-hidden />
@@ -278,11 +319,11 @@ export function Header() {
                   </button>
                 </div>
                 <a
-                  href="tel:+919800000000"
+                  href={`tel:${supportPhone.replace(/[^+\d]/g, '')}`}
                   className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-[#3E4F4A] transition-colors hover:text-brand-700 dark:text-[#D7E4DD]"
                 >
                   <Phone className="h-4 w-4 text-brand-600" aria-hidden />
-                  +91 98000 00000
+                  {supportPhone}
                   <span className="ml-1 text-xs text-[#7A8783] dark:text-[#8FA79B]">(24x7 support)</span>
                 </a>
                 <Link href="/search" onClick={() => setOpen(false)} className="btn-primary mt-2 w-full justify-center">
@@ -295,6 +336,7 @@ export function Header() {
         )}
       </AnimatePresence>
     </header>
+    </>
   );
 }
 

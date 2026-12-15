@@ -1,12 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
-import { ArrowLeftRight, Calendar, Clock, MapPin, Users, Briefcase, Search, Plane, Navigation } from 'lucide-react';
+import { ArrowLeftRight, Calendar, Clock, MapPin, Users, Briefcase, Search, Plane, Navigation, AlertCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { LOCATIONS } from '@/lib/data';
 import { useAppStore, type SearchState } from '@/lib/store';
+import { api } from '@/lib/api';
 import { Select } from '@/components/ui/Select';
 import { DateTimePicker } from '@/components/ui/DateTimePicker';
 
@@ -29,6 +30,19 @@ export function SearchWidget({ compact, className, onSearch }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [swapCount, setSwapCount] = useState(0);
   const reduce = useReducedMotion();
+  const [bookingsOpen, setBookingsOpen] = useState(true);
+
+  // Admin site control: respect "bookings paused" (fail-open to true).
+  useEffect(() => {
+    let alive = true;
+    api
+      .getPublicSettings()
+      .then((r: any) => {
+        if (alive && r?.data && typeof r.data.bookingsOpen === 'boolean') setBookingsOpen(r.data.bookingsOpen);
+      })
+      .catch(() => { /* fail-open */ });
+    return () => { alive = false; };
+  }, []);
 
   const locationOptions = (hpFirst: boolean) => {
     const tricity = LOCATIONS.filter((l) => ['Chandigarh', 'Punjab', 'Haryana'].includes(l.state))
@@ -50,6 +64,10 @@ export function SearchWidget({ compact, className, onSearch }: Props) {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!bookingsOpen) {
+      setError('Bookings are temporarily paused. Please call us or try again shortly.');
+      return;
+    }
     if (!search.fromId || !search.toId) {
       setError('Please select both pickup and drop locations.');
       return;
@@ -124,7 +142,7 @@ export function SearchWidget({ compact, className, onSearch }: Props) {
       <form onSubmit={handleSubmit} className="mt-5">
         <div className={cn('grid gap-3', compact ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-12 xl:items-end')}>
           {/* From */}
-          <div className={cn(compact ? '' : 'xl:col-span-3')}>
+          <div className={cn(compact ? '' : search.bookingType === 'ROUND_TRIP' ? 'xl:col-span-2' : 'xl:col-span-3')}>
             <label className="label-text" htmlFor="from">Pickup location</label>
             <Select
               id="from"
@@ -154,7 +172,7 @@ export function SearchWidget({ compact, className, onSearch }: Props) {
           </div>
 
           {/* To */}
-          <div className={cn(compact ? '' : 'xl:col-span-3')}>
+          <div className={cn(compact ? '' : search.bookingType === 'ROUND_TRIP' ? 'xl:col-span-2' : 'xl:col-span-3')}>
             <label className="label-text" htmlFor="to">Drop location</label>
             <Select
               id="to"
@@ -194,8 +212,8 @@ export function SearchWidget({ compact, className, onSearch }: Props) {
           )}
 
           {/* Pax + submit */}
-          <div className={cn('grid grid-cols-2 gap-3', compact ? '' : search.bookingType === 'ROUND_TRIP' ? 'xl:col-span-1' : 'xl:col-span-2')}>
-            <div className={search.bookingType === 'ROUND_TRIP' ? 'col-span-2' : ''}>
+          <div className={cn(compact ? '' : search.bookingType === 'ROUND_TRIP' ? 'xl:col-span-3' : 'xl:col-span-2')}>
+            <div>
               <label className="label-text" htmlFor="pax">Passengers</label>
               <Select
                 id="pax"
@@ -210,24 +228,31 @@ export function SearchWidget({ compact, className, onSearch }: Props) {
                 ariaLabel="Passengers"
               />
             </div>
-            {search.bookingType !== 'ROUND_TRIP' && !compact && (
-              <div className="hidden">
-                {/* luggage kept in state, shown on next step */}
-              </div>
-            )}
           </div>
 
           {/* Submit */}
           <div className={cn(compact ? '' : 'xl:col-span-12')}>
+            {!bookingsOpen && (
+              <p className="mb-3 flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-800 ring-1 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-200 dark:ring-amber-400/20" role="status">
+                <AlertCircle className="h-4 w-4 flex-none" aria-hidden />
+                Bookings are temporarily paused by our ops team — please call us and we’ll plan your ride.
+              </p>
+            )}
             <div className={cn('flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between', compact ? 'mt-2' : 'mt-2')}>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#6B7C76]">
                 <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />All-inclusive fares</span>
                 <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />Free cancellation up to 24 hrs</span>
                 <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />Hill-certified drivers</span>
               </div>
-              <button type="submit" className="btn-dawn w-full sm:w-auto sm:min-w-[220px]">
-                <Search className="h-4 w-4" />
-                See fares
+              <button type="submit" disabled={!bookingsOpen} className="btn-dawn w-full sm:w-auto sm:min-w-[220px]">
+                {bookingsOpen ? (
+                  <>
+                    <Search className="h-4 w-4" aria-hidden />
+                    See fares
+                  </>
+                ) : (
+                  'Bookings paused'
+                )}
               </button>
             </div>
           </div>

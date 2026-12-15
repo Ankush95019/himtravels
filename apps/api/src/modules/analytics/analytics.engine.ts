@@ -35,6 +35,8 @@ export function bookingFarePaise(b: any): number {
 }
 
 export interface AnalyticsInputs {
+  /** Platform commission % (admin-configurable via site settings; defaults to 12). */
+  commissionPct?: number;
   bookings?: any[];
   drivers?: any[];
   demand?: any[];
@@ -82,7 +84,11 @@ export function buildAnalyticsOverview(input: AnalyticsInputs) {
   }
 
   const decided = completed + active + cancelled;
-  const commissionPaise = round0((earnedGrossPaise * COMMISSION_PCT) / 100);
+  const commissionPct =
+    typeof input.commissionPct === 'number' && Number.isFinite(input.commissionPct)
+      ? Math.min(40, Math.max(0, input.commissionPct))
+      : COMMISSION_PCT;
+  const commissionPaise = round0((earnedGrossPaise * commissionPct) / 100);
 
   // ---- Demand -------------------------------------------------------------
   const routeCounts = new Map<string, { from: string; to: string; count: number }>();
@@ -143,7 +149,7 @@ export function buildAnalyticsOverview(input: AnalyticsInputs) {
       pipelineGrossPaise,
       collectedPaise,
       commissionPaise,
-      commissionPct: COMMISSION_PCT,
+      commissionPct,
       driverPayoutPaise: earnedGrossPaise - commissionPaise,
       avgCompletedFarePaise: completed > 0 ? round0(earnedGrossPaise / completed) : 0,
     },

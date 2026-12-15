@@ -3,29 +3,55 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { LayoutDashboard, CalendarCheck, Car, Route, IndianRupee, Shield, ArrowLeft, LogOut, Mountain, Sparkles, Radar, CloudSnow, TicketPercent, Star, LifeBuoy, Wallet, ScrollText, TrendingUp, BookOpen, BarChart3, ShieldCheck, Gift, Rocket, ToggleLeft } from 'lucide-react';
+import { LayoutDashboard, CalendarCheck, Car, Route, IndianRupee, Shield, ArrowLeft, LogOut, Mountain, Sparkles, Radar, CloudSnow, TicketPercent, Star, LifeBuoy, Wallet, ScrollText, TrendingUp, BookOpen, BarChart3, ShieldCheck, Gift, Rocket, ToggleLeft, SlidersHorizontal } from 'lucide-react';
 import { getAdminSession, clearAdminSession, type AdminSession } from '@/lib/admin-auth';
 
-const nav = [
-  { href: '/admin', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
-  { href: '/admin/bookings', label: 'Bookings', icon: CalendarCheck },
-  { href: '/admin/drivers', label: 'Drivers & Vehicles', icon: Car },
-  { href: '/admin/driver-kyc', label: 'Driver KYC', icon: ShieldCheck },
-  { href: '/admin/referrals', label: 'Referrals', icon: Gift },
-  { href: '/admin/city-launches', label: 'City launches', icon: Rocket },
-  { href: '/admin/flags', label: 'Feature flags', icon: ToggleLeft },
-  { href: '/admin/routes', label: 'Routes', icon: Route },
-  { href: '/admin/fare-rules', label: 'Fare rules', icon: IndianRupee },
-  { href: '/admin/dispatch', label: 'Dispatch AI', icon: Radar },
-  { href: '/admin/demand', label: 'Demand', icon: TrendingUp },
-  { href: '/admin/road-alerts', label: 'Road alerts', icon: CloudSnow },
-  { href: '/admin/coupons', label: 'Coupons', icon: TicketPercent },
-  { href: '/admin/guides', label: 'Guides CMS', icon: BookOpen },
-  { href: '/admin/reviews', label: 'Reviews', icon: Star },
-  { href: '/admin/tickets', label: 'Tickets', icon: LifeBuoy },
-  { href: '/admin/payouts', label: 'Payouts', icon: Wallet },
-  { href: '/admin/audit', label: 'Audit log', icon: ScrollText },
+const navGroups: { label: string; items: { href: string; label: string; icon: typeof LayoutDashboard }[] }[] = [
+  {
+    label: 'Overview',
+    items: [
+      { href: '/admin', label: 'Dashboard', icon: LayoutDashboard },
+      { href: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
+    ],
+  },
+  {
+    label: 'Operations',
+    items: [
+      { href: '/admin/bookings', label: 'Bookings', icon: CalendarCheck },
+      { href: '/admin/drivers', label: 'Drivers & Vehicles', icon: Car },
+      { href: '/admin/driver-kyc', label: 'Driver KYC', icon: ShieldCheck },
+      { href: '/admin/dispatch', label: 'Dispatch AI', icon: Radar },
+      { href: '/admin/road-alerts', label: 'Road alerts', icon: CloudSnow },
+      { href: '/admin/tickets', label: 'Tickets', icon: LifeBuoy },
+    ],
+  },
+  {
+    label: 'Pricing',
+    items: [
+      { href: '/admin/routes', label: 'Routes', icon: Route },
+      { href: '/admin/fare-rules', label: 'Fare rules', icon: IndianRupee },
+      { href: '/admin/coupons', label: 'Coupons', icon: TicketPercent },
+      { href: '/admin/payouts', label: 'Payouts', icon: Wallet },
+    ],
+  },
+  {
+    label: 'Growth',
+    items: [
+      { href: '/admin/demand', label: 'Demand', icon: TrendingUp },
+      { href: '/admin/referrals', label: 'Referrals', icon: Gift },
+      { href: '/admin/city-launches', label: 'City launches', icon: Rocket },
+      { href: '/admin/guides', label: 'Guides CMS', icon: BookOpen },
+      { href: '/admin/reviews', label: 'Reviews', icon: Star },
+    ],
+  },
+  {
+    label: 'System',
+    items: [
+      { href: '/admin/flags', label: 'Feature flags', icon: ToggleLeft },
+      { href: '/admin/settings', label: 'Site settings', icon: SlidersHorizontal },
+      { href: '/admin/audit', label: 'Audit log', icon: ScrollText },
+    ],
+  },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -57,7 +83,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   if (!ready) {
     return (
       <div className="min-h-[calc(100vh-72px)] bg-[#F6F4EF]">
-        <div className="container-page py-20 text-sm text-[#6B7C76]">Loading admin...</div>
+        <div className="container-page py-16" aria-busy="true" aria-label="Loading admin">
+          <div className="h-8 w-48 animate-pulse rounded-lg bg-sand-200/80" />
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {[0, 1, 2, 3].map((i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-sand-200/60" />)}
+          </div>
+        </div>
       </div>
     );
   }
@@ -65,7 +96,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   if (!session) {
     return (
       <div className="min-h-[calc(100vh-72px)] bg-[#F6F4EF]">
-        <div className="container-page py-20 text-sm text-[#6B7C76]">Redirecting to login...</div>
+        <div className="container-page py-16" aria-busy="true" aria-label="Redirecting to login">
+          <div className="h-8 w-48 animate-pulse rounded-lg bg-sand-200/80" />
+          <p className="mt-4 text-sm text-[#6B7C76]">Redirecting to login…</p>
+        </div>
       </div>
     );
   }
@@ -108,24 +142,29 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <div className="grid gap-6 lg:grid-cols-12">
           <aside className="lg:col-span-3 xl:col-span-2">
             <nav className="card overflow-hidden border-[#E3DDD2] bg-white/85 p-2 shadow-[0_10px_30px_rgba(22,34,29,0.05)] backdrop-blur">
-              <div className="px-3 pb-2 pt-2">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#7A8783]">Workspace</p>
-              </div>
-              {nav.map((item) => {
-                const active = pathname === item.href;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all ${active ? 'bg-brand-700 text-white shadow-[0_8px_18px_rgba(31,77,61,0.22)]' : 'text-[#4D5F59] hover:bg-brand-50 hover:text-brand-800'}`}
-                  >
-                    <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${active ? 'bg-white/15 text-white' : 'bg-[#F4F6F4] text-[#5E716A] group-hover:bg-brand-100 group-hover:text-brand-700'}`}>
-                      <item.icon className="h-4 w-4" />
-                    </span>
-                    {item.label}
-                  </Link>
-                );
-              })}
+              {navGroups.map((group) => (
+                <div key={group.label} className="mb-1">
+                  <p className="px-3 pb-1.5 pt-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#7A8783]">{group.label}</p>
+                  <div className="space-y-0.5">
+                    {group.items.map((item) => {
+                      const active = pathname === item.href;
+                      return (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          aria-current={active ? 'page' : undefined}
+                          className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all ${active ? 'bg-brand-700 text-white shadow-[0_8px_18px_rgba(31,77,61,0.22)]' : 'text-[#4D5F59] hover:bg-brand-50 hover:text-brand-800'}`}
+                        >
+                          <span className={`flex h-8 w-8 items-center justify-center rounded-lg transition-transform duration-300 group-hover:-rotate-3 group-hover:scale-110 ${active ? 'bg-white/15 text-white' : 'bg-[#F4F6F4] text-[#5E716A] group-hover:bg-brand-100 group-hover:text-brand-700'}`}>
+                            <item.icon className="h-4 w-4" />
+                          </span>
+                          {item.label}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
               <div className="mt-2 border-t border-[#ECEAE5] px-3 py-3">
                 <div className="flex items-center gap-2 text-xs text-[#7A8783]">
                   <Sparkles className="h-3.5 w-3.5 text-saffron-500" />
