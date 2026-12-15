@@ -29,7 +29,7 @@ export interface DriverRecord {
   rating: number;
   languages: string[];
   hillCertified: boolean;
-  status: 'AVAILABLE' | 'ON_TRIP' | 'OFFLINE';
+  status: 'AVAILABLE' | 'ON_TRIP' | 'OFFLINE' | 'SUSPENDED';
 }
 
 export interface BookingRecord {
@@ -206,6 +206,74 @@ export class BookingsService {
     return { data: this.drivers };
   }
 
+  /* -------- admin fleet management (in-memory roster; DB sync at launch) -------- */
+
+  listDriversAdmin() {
+    return this.drivers.map((d) => ({ ...d, languages: [...d.languages] }));
+  }
+
+  private cleanDriverPatch(body: any, partial: boolean): Partial<DriverRecord> {
+    const b = body && typeof body === 'object' ? body : {};
+    const out: Partial<DriverRecord> = {};
+    const str = (v: any, max: number) => {
+      const t = typeof v === 'string' ? v.trim().slice(0, max) : '';
+      return t.length ? t : undefined;
+    };
+    const apply = (k: keyof DriverRecord, v: any) => { if (v !== undefined) (out as any)[k] = v; };
+    apply('name', str(b.name, 60));
+    apply('phone', str(b.phone, 24));
+    apply('vehicleNumber', str(b.vehicleNumber, 20));
+    apply('vehicleModel', str(b.vehicleModel, 60));
+    apply('vehicleCategorySlug', str(b.vehicleCategorySlug, 40));
+    if (b.rating !== undefined) {
+      const r = Number(b.rating);
+      if (Number.isFinite(r)) out.rating = Math.min(5, Math.max(0, Math.round(r * 10) / 10));
+    }
+    if (Array.isArray(b.languages)) {
+      out.languages = b.languages.filter((x: any) => typeof x === 'string').map((x: string) => x.trim().slice(0, 24)).filter(Boolean).slice(0, 5);
+    }
+    if (typeof b.hillCertified === 'boolean') out.hillCertified = b.hillCertified;
+    const statuses = ['AVAILABLE', 'ON_TRIP', 'OFFLINE', 'SUSPENDED'];
+    if (statuses.includes(b.status)) out.status = b.status;
+    if (!partial && (!out.name || !out.phone || !out.vehicleNumber || !out.vehicleModel)) {
+      throw new BadRequestException('Driver name, phone, vehicle number and model are required.');
+    }
+    return out;
+  }
+
+  createDriver(body: any): DriverRecord {
+    const clean = this.cleanDriverPatch(body, false);
+    const rec: DriverRecord = {
+      id: `drv_${randomUUID().slice(0, 8)}`,
+      name: clean.name as string,
+      phone: clean.phone as string,
+      vehicleNumber: clean.vehicleNumber as string,
+      vehicleModel: clean.vehicleModel as string,
+      vehicleCategorySlug: clean.vehicleCategorySlug || 'SEDAN',
+      rating: clean.rating ?? 4.5,
+      languages: clean.languages || ['Hindi', 'English'],
+      hillCertified: clean.hillCertified === true,
+      status: clean.status && clean.status !== 'ON_TRIP' ? clean.status : 'AVAILABLE',
+    };
+    this.drivers.push(rec);
+    return { ...rec, languages: [...rec.languages] };
+  }
+
+  updateDriver(id: string, body: any): DriverRecord {
+    const i = this.drivers.findIndex((d) => d.id === id);
+    if (i < 0) throw new NotFoundException('Driver not found.');
+    const clean = this.cleanDriverPatch(body, true);
+    this.drivers[i] = { ...this.drivers[i], ...clean };
+    return { ...this.drivers[i], languages: [...this.drivers[i].languages] };
+  }
+
+  deleteDriver(id: string): DriverRecord {
+    const i = this.drivers.findIndex((d) => d.id === id);
+    if (i < 0) throw new NotFoundException('Driver not found.');
+    const [rec] = this.drivers.splice(i, 1);
+    return { ...rec, languages: [...rec.languages] };
+  }
+
   async findOne(id: string) {
     if (this.db) return { data: await this.getBookingRecordDb(id) };
     return { data: this.getOrThrow(id) };
@@ -371,6 +439,7 @@ export class BookingsService {
     const booking = this.getOrThrow(bookingId);
     const driver = this.drivers.find((d) => d.id === driverId);
     if (!driver) throw new NotFoundException(`Driver ${driverId} not found`);
+    if (driver.status === 'SUSPENDED') throw new BadRequestException(`Driver ${driver.name} is suspended and cannot be assigned`);
 
     const t = assertTransition({
       bookingId,

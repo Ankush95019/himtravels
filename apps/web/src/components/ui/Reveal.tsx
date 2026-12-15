@@ -25,8 +25,8 @@ export function Reveal({ children, className, delay = 0, y = 22, immediate = fal
       initial={from}
       whileInView={immediate ? undefined : to}
       animate={immediate ? to : undefined}
-      viewport={immediate ? undefined : { once: true, margin: '-60px' }}
-      transition={{ duration: 0.75, delay, ease: [0.22, 1, 0.36, 1] }}
+      viewport={immediate ? undefined : { once: true, margin: '140px' }}
+      transition={{ duration: 0.6, delay, ease: [0.22, 1, 0.36, 1] }}
     >
       {children}
     </motion.div>
@@ -41,7 +41,7 @@ export function Stagger({ children, className, delay = 0 }: { children: ReactNod
       className={className}
       initial="hidden"
       whileInView="show"
-      viewport={{ once: true, margin: '-40px' }}
+      viewport={{ once: true, margin: '140px' }}
       variants={{
         hidden: {},
         show: { transition: { staggerChildren: 0.08, delayChildren: delay } },

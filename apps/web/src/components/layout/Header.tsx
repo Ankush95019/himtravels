@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import {
-  Phone, MapPin, ChevronRight, Moon, Sun, Globe, Megaphone, X,
+  Phone, MapPin, ChevronRight, ChevronDown, Moon, Sun, Globe, Megaphone, X, User, LogOut,
   Route as RouteIcon, BadgePercent, CloudSun, Users, HeartPulse, TicketCheck, LifeBuoy,
 } from 'lucide-react';
 import { useLang, type Lang } from '@/lib/i18n';
@@ -12,6 +12,11 @@ import { cn } from '@/lib/utils';
 import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring, type Variants } from 'framer-motion';
 import { api } from '@/lib/api';
 import { Select } from '@/components/ui/Select';
+import { AuthModal } from '@/components/auth/AuthModal';
+import {
+  clearCustomerSession, customerDisplayName, customerInitials, getCustomerSession,
+  subscribeCustomerSession, type CustomerSession,
+} from '@/lib/customer-session';
 
 const navLinks: { href: string; key: string; flag?: string; icon: typeof RouteIcon; tone: string }[] = [
   { href: '/routes', key: 'routes', icon: RouteIcon, tone: 'bg-gradient-to-br from-brand-100 to-brand-200/70 text-brand-700 ring-brand-200' },
@@ -86,6 +91,19 @@ export function Header() {
   const [scrolled, setScrolled] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [focusWithin, setFocusWithin] = useState(false);
+  const [customer, setCustomer] = useState<CustomerSession | null>(null);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+
+  useEffect(() => {
+    setCustomer(getCustomerSession());
+    return subscribeCustomerSession(() => setCustomer(getCustomerSession()));
+  }, []);
+  useEffect(() => { setUserMenuOpen(false); }, [pathname]);
+  const logoutCustomer = () => {
+    clearCustomerSession();
+    setUserMenuOpen(false);
+  };
   const lastY = useRef(0);
 
   useEffect(() => {
@@ -195,10 +213,10 @@ export function Header() {
               : { type: 'spring', stiffness: 300, damping: 32, mass: 0.7 }
           }
           className={cn(
-            'relative mx-auto rounded-full border backdrop-blur-2xl transition-[max-width,background-color,box-shadow,border-color] duration-500 ease-out',
+            'relative mx-auto w-full rounded-full border backdrop-blur-2xl transition-[background-color,box-shadow,border-color] duration-500 ease-out lg:w-fit',
             scrolled
-              ? 'max-w-4xl border-[#E0D9C8] bg-white/90 shadow-[0_18px_44px_rgba(18,40,32,0.18)] dark:border-white/10 dark:bg-[#0F1F19]/90'
-              : 'max-w-5xl border-white/70 bg-white/75 shadow-[0_12px_34px_rgba(18,40,32,0.11)] dark:border-white/10 dark:bg-[#0F1F19]/75',
+              ? 'border-[#E0D9C8] bg-white/90 shadow-[0_18px_44px_rgba(18,40,32,0.18)] dark:border-white/10 dark:bg-[#0F1F19]/90'
+              : 'border-white/70 bg-white/75 shadow-[0_12px_34px_rgba(18,40,32,0.11)] dark:border-white/10 dark:bg-[#0F1F19]/75',
           )}
         >
           {/* brand gradient hairlines */}
@@ -213,7 +231,7 @@ export function Header() {
           />
 
           <div className={cn(
-            'flex items-center justify-between gap-3 px-3 transition-[padding] duration-500 ease-out sm:px-3.5',
+            'flex items-center justify-between gap-3 px-3 transition-[padding] duration-500 ease-out sm:px-3.5 lg:gap-7',
             scrolled ? 'py-1.5' : 'py-2.5',
           )}>
             {/* Logo — mark + wordmark shrink a touch when scrolled; tagline folds away */}
@@ -241,7 +259,7 @@ export function Header() {
             </Link>
 
             {/* Desktop links with sliding active pill */}
-            <nav className="hidden items-center gap-1 lg:flex" aria-label="Primary">
+            <nav className="flex-none hidden items-center gap-1 lg:flex" aria-label="Primary">
               {primaryLinks.map((link) => {
                 const active = isActive(link.href);
                 return (
@@ -250,7 +268,7 @@ export function Header() {
                     href={link.href}
                     aria-current={active ? 'page' : undefined}
                     className={cn(
-                      'relative rounded-full px-4 py-2 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+                      'relative whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
                       active
                         ? 'text-white'
                         : 'text-[#4D5F59] hover:bg-brand-50 hover:text-brand-700 dark:text-[#B9CBC2] dark:hover:bg-white/[0.07] dark:hover:text-brand-200',
@@ -302,9 +320,72 @@ export function Header() {
                 <Phone className="h-4 w-4 text-brand-600 transition-transform duration-300 group-hover:-rotate-12 group-hover:scale-110" aria-hidden />
                 <span>{supportPhone}</span>
               </a>
+              {customer ? (
+                <div className="relative flex-none">
+                  <button
+                    type="button"
+                    onClick={() => setUserMenuOpen((v) => !v)}
+                    aria-haspopup="menu"
+                    aria-expanded={userMenuOpen}
+                    aria-label="Your account"
+                    className="flex items-center gap-2 rounded-full border border-[#D8D3C9] bg-white py-1.5 pl-1.5 pr-3 text-sm font-semibold text-ink-900 shadow-sm transition-all hover:border-brand-400 active:scale-[0.97] dark:border-white/15 dark:bg-white/5 dark:text-white"
+                  >
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-[11px] font-bold text-white">
+                      {customerInitials(customer.user)}
+                    </span>
+                    <span className="hidden max-w-24 truncate xl:inline">{customerDisplayName(customer.user)}</span>
+                    <ChevronDown className={cn('h-4 w-4 transition-transform duration-300', userMenuOpen && 'rotate-180')} aria-hidden />
+                  </button>
+                  <AnimatePresence>
+                    {userMenuOpen && (
+                      <>
+                        <button type="button" aria-label="Close account menu" onClick={() => setUserMenuOpen(false)} className="fixed inset-0 z-40 cursor-default" />
+                        <motion.div
+                          role="menu"
+                          initial={{ opacity: 0, y: 6, scale: 0.97 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: 4, scale: 0.98 }}
+                          transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                          className="absolute right-0 top-[calc(100%+10px)] z-50 w-56 origin-top-right rounded-2xl border border-[#E6E2DA] bg-white p-2 shadow-[0_24px_50px_rgba(18,40,32,0.2)] dark:border-white/10 dark:bg-[#16211D]"
+                        >
+                          <div className="border-b border-[#F0EBE2] px-3 pb-2.5 pt-1.5 dark:border-white/10">
+                            <p className="truncate text-sm font-semibold text-ink-950">{customerDisplayName(customer.user)}</p>
+                            <p className="truncate text-xs text-[#7A8783]">{customer.user.email || customer.user.phone}</p>
+                          </div>
+                          <Link
+                            href="/my-bookings"
+                            role="menuitem"
+                            onClick={() => setUserMenuOpen(false)}
+                            className="mt-1 flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-[#3E4F4A] transition hover:bg-brand-50 hover:text-brand-700 dark:text-[#D7E4DD] dark:hover:bg-white/[0.07]"
+                          >
+                            <MapPin className="h-4 w-4 text-brand-600" aria-hidden /> My bookings
+                          </Link>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={logoutCustomer}
+                            className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50 dark:hover:bg-red-500/10"
+                          >
+                            <LogOut className="h-4 w-4" aria-hidden /> Logout
+                          </button>
+                        </motion.div>
+                      </>
+                    )}
+                  </AnimatePresence>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setAuthOpen(true)}
+                  className="inline-flex flex-none items-center gap-2 whitespace-nowrap rounded-full border border-[#D8D3C9] bg-white px-4 py-2.5 text-sm font-semibold text-ink-900 shadow-sm transition-all hover:border-brand-400 hover:text-brand-700 active:scale-[0.97] dark:border-white/15 dark:bg-white/5 dark:text-white"
+                >
+                  <User className="h-4 w-4" aria-hidden />
+                  Login
+                </button>
+              )}
               <Link
                 href="/search"
-                className="btn-accent flex-none rounded-full px-6 py-2.5 shadow-[0_10px_24px_rgba(242,169,59,0.5)]"
+                className="btn-accent flex-none whitespace-nowrap rounded-full px-6 py-2.5 shadow-[0_10px_24px_rgba(242,169,59,0.5)]"
               >
                 <MapPin className="h-4 w-4" aria-hidden />
                 {t('book')}
@@ -320,6 +401,15 @@ export function Header() {
                 <MapPin className="h-3.5 w-3.5" aria-hidden />
                 {t('book')}
               </Link>
+              {customer && (
+                <Link
+                  href="/my-bookings"
+                  aria-label="My bookings"
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-xs font-bold text-white shadow-soft transition-transform active:scale-95"
+                >
+                  {customerInitials(customer.user)}
+                </Link>
+              )}
               <motion.button
                 type="button"
                 onClick={toggleDark}
@@ -427,6 +517,34 @@ export function Header() {
                     <label className="sr-only" htmlFor="lang-select-mobile">Language</label>
                     <Select id="lang-select-mobile" ariaLabel="Language" size="sm" value={lang} onChange={(v) => setLang(v as Lang)} options={[{ value: 'en', label: 'EN' }, { value: 'hi', label: 'हिंदी' }, { value: 'pa', label: 'ਪੰਜਾਬੀ' }]} className="w-auto flex-none" />
                   </div>
+                  {customer ? (
+                    <div className="mb-3 flex items-center gap-3 rounded-2xl bg-brand-50 px-3 py-2.5 dark:bg-brand-500/10">
+                      <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-xs font-bold text-white">
+                        {customerInitials(customer.user)}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold text-ink-950">{customerDisplayName(customer.user)}</span>
+                        <span className="block truncate text-xs text-[#7A8783]">{customer.user.email || customer.user.phone}</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={logoutCustomer}
+                        aria-label="Logout"
+                        className="rounded-full p-2 text-red-600 transition hover:bg-red-50 dark:hover:bg-red-500/10"
+                      >
+                        <LogOut className="h-4 w-4" aria-hidden />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => { setOpen(false); setAuthOpen(true); }}
+                      className="btn-primary mb-3 w-full justify-center"
+                    >
+                      <User className="h-4 w-4" aria-hidden />
+                      Login / Register
+                    </button>
+                  )}
                   <a
                     href={`tel:${supportPhone.replace(/[^+\d]/g, '')}`}
                     className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-[#3E4F4A] transition-colors hover:text-brand-700 dark:text-[#D7E4DD]"
@@ -449,6 +567,7 @@ export function Header() {
           )}
         </AnimatePresence>
       </div>
+      <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
     </div>
   );
 }

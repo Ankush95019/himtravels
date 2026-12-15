@@ -13,6 +13,24 @@ export class AuthController {
   }
 
   @Public()
+  @Post('register')
+  register(@Body() body: { name?: string; email?: string; password?: string }) {
+    return this.authService.registerEmail(body || {});
+  }
+
+  @Public()
+  @Post('login')
+  login(@Body() body: { email?: string; password?: string }) {
+    return this.authService.loginEmail(body || {});
+  }
+
+  @Public()
+  @Post('google')
+  google(@Body() body: { idToken?: string; credential?: string }) {
+    return this.authService.loginGoogle(body.idToken || body.credential || '');
+  }
+
+  @Public()
   @Post('otp/verify')
   verifyOtp(@Body() body: { phone: string; otp?: string; code?: string; purpose?: OtpPurpose }) {
     return this.authService.verifyOtp(body.phone, body.otp || body.code || '', body.purpose || 'LOGIN');

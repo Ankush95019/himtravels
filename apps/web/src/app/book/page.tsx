@@ -11,6 +11,7 @@ import { ADD_ONS, getFareRule, getLocationById, findRoute, VEHICLE_CATEGORIES } 
 import { computeFare } from '@/lib/pricing';
 import { formatPaise, formatDateTime, formatKm, formatDuration, cn } from '@/lib/utils';
 import { useAppStore, type BookingRecord } from '@/lib/store';
+import { getCustomerSession } from '@/lib/customer-session';
 import { api, isApiEnabled } from '@/lib/api';
 import { AnimatePresence, motion } from 'framer-motion';
 
@@ -82,6 +83,19 @@ function openRazorpayCheckout(opts: {
 export default function BookPage() {
   const router = useRouter();
   const { search, selectedVehicleSlug, addOns, setAddOns, traveller, setTraveller, addBooking, clearBookingFlow } = useAppStore();
+  // Prefill contact details from the logged-in customer session (if any).
+  useEffect(() => {
+    const sess = getCustomerSession();
+    if (!sess) return;
+    const u = sess.user;
+    setTraveller({
+      ...(u.name ? { name: u.name } : {}),
+      ...(u.phone ? { phone: u.phone.replace(/^\+91/, '') } : {}),
+      ...(u.email ? { email: u.email } : {}),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState('');
   const [couponMsg, setCouponMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);

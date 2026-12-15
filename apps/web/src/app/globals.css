@@ -356,6 +356,8 @@ a:focus-visible { outline: 2px solid #2F8A64; outline-offset: 2px; border-radius
 
 /* Dark mode: variable-driven surfaces (cards/inputs use CSS vars in dark)
    plus explicit overrides for legacy hard-coded light surfaces. */
+html { background: #FCFAF7; }
+html.dark { background: #0E1714; }
 .dark body { background: var(--bg); color: var(--fg); }
 .dark .card, .dark .card-glass { background: var(--card); border-color: var(--border); color: var(--fg); }
 .dark .input-field { background: #1B2823; border-color: var(--border); color: var(--fg); }
