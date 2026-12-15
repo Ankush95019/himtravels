@@ -1,4 +1,4 @@
-# GiriCab — Phase Report (updated 2026-12-14)
+# GiriCab — Phase Report (updated 2026-12-15)
 
 Brand: **GiriCab** (assumed per repo; confirm trademark/domain — see ASSUMPTIONS.md).
 All money integer paise. API-first: business logic in `apps/api`, shared types/Zod in `packages/`.
@@ -15,7 +15,13 @@ All money integer paise. API-first: business logic in `apps/api`, shared types/Z
 | **5 Scale** | 🟡 Partial | Multi-region model + feature flags + city-launch data in DB; demand pricing caps in engine; warehouse/load-test/security audit are ops tasks post-launch |
 | **6 Mobile apps** | 🟡 Scaffold | `apps/mobile` + `apps/driver-mobile` Expo apps wired to the same `/v1` API; store release needs EAS/store/FCM credentials (cannot be completed from a sandbox) |
 
-## What was verified this session (2026-12-14)
+## What was verified this session (2026-12-15, Phase 4 continuation)
+- API unit tests: **76 passed** (pricing 18 + booking state machine 27 + platform engine 14 + growth engine 12: WhatsApp EN/HI/PA parsing incl. single-city Hindi defaulting to Chandigarh origin, trip-planner bounds/Spiti advice, deterministic flight delay + 60-min free-wait + payments signature suite 5: valid/tampered payment & webhook HMAC, empty inputs).
+- API build (`nest build`) clean; web build (`next build`) clean — **68 pages** incl. new `/guides`, `/guides/[slug]`, `/whatsapp`, `/plan`, `/airport-transfers`, `/business`.
+- Live smoke (in-memory API): `GET /v1/cms/guides` + slug + 404; WhatsApp EN (`Chandigarh to Shimla tomorrow sedan` → sedan estimate ₹2,102/115 km), Hindi single-city (`मुझे मनाली जाना है` → Chandigarh→Manali ₹5,013/310 km), help intent; planner Manali 3d/4 travellers + Spiti 6d; flight `6E-2134` ON_TIME with `freeWaitUntil` = start +60 min; demand logged (`dem_…`); Razorpay webhook for unknown order acks gracefully (no retry loop), signature-verified in prod mode.
+- Supabase: +5 drivers (Devinder Singh, Anita Chauhan, Jai Chand Thakur, Kuldeep Rana, Sanjay Bhardwaj) each with User + vehicle → **Driver=8, Vehicle=7**. Vendor `85b36cec-…`. See `docs/supabase-seed-phase23.sql`.
+
+## What was verified previously (2026-12-14)
 - API unit tests: **59 passed** (pricing 18 + booking state machine 27 + platform engine 14: cancellation tiers, dispatch scoring, empty-leg/seat pricing, trip OTPs, review eligibility, compare).
 - API build (`nest build`) clean; web build (`next build`) clean — **58 routes** incl. 22 SEO route pages.
 - Live smoke (in-memory API, same code path as DB mode): quote-all → create booking (GC… ) → create-payment (mock Razorpay order) → confirm-payment → **CONFIRMED** → admin OTP (dev 123456) → assign-driver → **DRIVER_ASSIGNED** → GST invoice (INV-…) → audit log entry; trip START/END OTP verify, ping, SOS; review accepted only when COMPLETED (blocked otherwise); road-alert publish (admin); dispatch suggestions; payouts; coupon validate; seat booking; cancellation preview (driver-cancel = full + ₹200 wallet).

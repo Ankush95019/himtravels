@@ -1,4 +1,4 @@
-import { Body, Controller, Headers, Post, Inject } from '@nestjs/common';
+import { Body, Controller, Headers, Post, Req, BadRequestException, Inject } from '@nestjs/common';
 import { PaymentsService } from './payments.service';
 import { Public } from '../../common/auth';
 
@@ -21,8 +21,14 @@ export class PaymentsController {
 
   @Public()
   @Post('webhook/razorpay')
-  webhook(@Body() body: any, @Headers('x-razorpay-signature') signature?: string) {
-    // In production: verify signature and reconcile payment/booking idempotently.
-    return { ok: true, received: true, hasSignature: Boolean(signature), event: body?.event || null };
+  webhook(@Body() body: any, @Headers('x-razorpay-signature') signature: string | undefined, @Req() req: any) {
+    // Razorpay signs the RAW body. Prefer req.rawBody when available (main.ts can enable it);
+    // fall back to re-serialised JSON (exact for Razorpay's canonical payloads in tests/dev).
+    const raw: string = typeof req?.rawBody === 'string' ? req.rawBody : JSON.stringify(body || {});
+    if (!this.paymentsService.verifyWebhook(raw, signature || '')) {
+      throw new BadRequestException('Invalid webhook signature');
+    }
+    const result: any = this.paymentsService.handleWebhook(body?.event || '', body);
+    return { ok: true, received: true, event: body?.event || null, alreadyCaptured: result?.alreadyCaptured ?? null, paymentStatus: result?.payment?.status ?? null };
   }
 }

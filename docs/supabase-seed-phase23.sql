@@ -9,3 +9,14 @@
 -- Full statements were executed via the Supabase connector; re-run pattern:
 --   INSERT INTO "City"(...) SELECT ... WHERE NOT EXISTS(SELECT 1 FROM "City" WHERE slug='jibhi');
 -- Counts after seed: City=24, Route=18, Coupon=4, RoadAlert=5 (plus prior FareRule=20, Driver=3, Vehicle=2, Role=8)
+
+-- ===================== Phase 4 continuation (applied 2026-12-15) =====================
+-- +5 drivers with linked User + Vehicle (vendor 85b36cec-3ac8-4cd7-8f95-655289f3ca78), idempotent NOT EXISTS:
+--   Users: +919816011106 Devinder Singh, +919816011107 Anita Chauhan, +919816011108 Jai Chand Thakur,
+--          +919816011109 Kuldeep Rana, +919816011110 Sanjay Bhardwaj (phoneVerified=true, updatedAt=now())
+--   Drivers: hill-certified Devinder/Anita/Jai (snow=true), Kuldeep/Sanjay not hill-certified; Jai isAvailable=false (on trip)
+--   Vehicles: CH01D5540 Ertiga SUV_ERtIGA petrol 6st snow-chains, HP52A3011 Dzire SEDAN petrol 4st,
+--             HP34B8802 Innova Crysta SUV_INNOVA_CRYSTA diesel 7st snow-chains, HP01C6640 Aura SEDAN petrol 4st,
+--             PB65F2290 WagonR HATCHBACK petrol 4st. Permits to 2027-12-31 / insurance 2027-06-30 / PUC 2027-03-31.
+-- Counts after seed: Driver=8, Vehicle=7 (was 3 / 2).
+-- Note: first attempt on 2026-12-14 failed with connector 502s and did NOT take effect (verified by counts before retry).

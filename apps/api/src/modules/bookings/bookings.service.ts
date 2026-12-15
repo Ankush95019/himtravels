@@ -60,6 +60,11 @@ const SEEDED_DRIVERS: DriverRecord[] = [
   { id: 'drv_003', name: 'Vikram Rana', phone: '+91 98160 11103', vehicleNumber: 'CH 01 C 2234', vehicleModel: 'Maruti Ertiga', vehicleCategorySlug: 'SUV_ERtIGA', rating: 4.7, languages: ['Hindi', 'English', 'Punjabi'], hillCertified: true, status: 'AVAILABLE' },
   { id: 'drv_004', name: 'Mohan Lal', phone: '+91 98160 11104', vehicleNumber: 'HP 03 D 9901', vehicleModel: 'WagonR', vehicleCategorySlug: 'HATCHBACK', rating: 4.6, languages: ['Hindi', 'Pahari'], hillCertified: true, status: 'AVAILABLE' },
   { id: 'drv_005', name: 'Prakash Negi', phone: '+91 98160 11105', vehicleNumber: 'HP 63 E 1200', vehicleModel: 'Tempo Traveller 12', vehicleCategorySlug: 'TEMPO_TRAVELLER_12', rating: 4.9, languages: ['Hindi', 'English', 'Pahari'], hillCertified: true, status: 'AVAILABLE' },
+  { id: 'drv_006', name: 'Devinder Singh', phone: '+91 98160 11106', vehicleNumber: 'CH 01 D 5540', vehicleModel: 'Maruti Ertiga', vehicleCategorySlug: 'SUV_ERtIGA', rating: 4.7, languages: ['Hindi', 'Punjabi', 'English'], hillCertified: true, status: 'AVAILABLE' },
+  { id: 'drv_007', name: 'Anita Chauhan', phone: '+91 98160 11107', vehicleNumber: 'HP 52 A 3011', vehicleModel: 'Maruti Dzire', vehicleCategorySlug: 'SEDAN', rating: 4.9, languages: ['Hindi', 'English'], hillCertified: true, status: 'AVAILABLE' },
+  { id: 'drv_008', name: 'Jai Chand Thakur', phone: '+91 98160 11108', vehicleNumber: 'HP 34 B 8802', vehicleModel: 'Toyota Innova Crysta', vehicleCategorySlug: 'SUV_INNOVA_CRYSTA', rating: 4.8, languages: ['Hindi', 'Pahari'], hillCertified: true, status: 'ON_TRIP' },
+  { id: 'drv_009', name: 'Kuldeep Rana', phone: '+91 98160 11109', vehicleNumber: 'HP 01 C 6640', vehicleModel: 'Hyundai Aura', vehicleCategorySlug: 'SEDAN', rating: 4.6, languages: ['Hindi', 'English'], hillCertified: false, status: 'AVAILABLE' },
+  { id: 'drv_010', name: 'Sanjay Bhardwaj', phone: '+91 98160 11110', vehicleNumber: 'PB 65 F 2290', vehicleModel: 'Maruti WagonR', vehicleCategorySlug: 'HATCHBACK', rating: 4.5, languages: ['Hindi', 'Punjabi'], hillCertified: false, status: 'AVAILABLE' },
 ];
 
 @Injectable()
@@ -631,7 +636,7 @@ export class BookingsService {
     let driver = await this.db.driver.findUnique({ where: { id: driverId }, include: { user: true, vehicles: true } }).catch(() => null);
     if (!driver) {
       // Try to map demo IDs by position
-      const demoIndex = ['drv_001','drv_002','drv_003','drv_004','drv_005'].indexOf(driverId);
+      const demoIndex = ['drv_001','drv_002','drv_003','drv_004','drv_005','drv_006','drv_007','drv_008','drv_009','drv_010'].indexOf(driverId);
       const all = await this.db.driver.findMany({ include: { user: true, vehicles: true }, orderBy: { createdAt: 'asc' }, take: 10 });
       driver = (demoIndex >= 0 ? all[demoIndex] : null) || all[0] || null;
     }

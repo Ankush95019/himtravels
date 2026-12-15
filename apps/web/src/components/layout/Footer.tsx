@@ -14,6 +14,11 @@ const companyLinks = [
   { href: '/#how-it-works', label: 'How it works' },
   { href: '/#why-giricab', label: 'Why GiriCab' },
   { href: '/my-bookings', label: 'My bookings' },
+  { href: '/guides', label: 'Destination guides' },
+  { href: '/plan', label: 'Plan my trip' },
+  { href: '/whatsapp', label: 'WhatsApp booking' },
+  { href: '/airport-transfers', label: 'Airport transfers' },
+  { href: '/business', label: 'Business / B2B' },
   { href: '/policies/cancellation', label: 'Cancellation & refunds' },
 ];
 
