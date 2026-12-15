@@ -73,7 +73,7 @@ export default function ReferPage() {
       </p>
       {msg ? <p className="mt-4 rounded-xl bg-brand-50 px-4 py-3 text-sm text-brand-800">{msg}</p> : null}
 
-      <div className="card mt-8 grid gap-6 p-6">
+      <div className="card card-3d mt-8 grid gap-6 p-6">
         <div>
           <h2 className="font-display text-xl">1 · Get your code</h2>
           <div className="mt-3 flex flex-wrap gap-2">

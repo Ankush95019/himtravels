@@ -146,7 +146,7 @@ function SearchContent() {
                 {quotes.map(({ cat, quote }) => {
                   const isOpen = expanded === cat.slug;
                   return (
-                    <StaggerItem key={cat.slug}><div className="card overflow-hidden transition-all duration-300 hover:shadow-lift hover:-translate-y-0.5 hover:border-brand-200/70">
+                    <StaggerItem key={cat.slug}><div className="card card-3d overflow-hidden hover:border-brand-200/70">
                       <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
                         <div className="flex items-start gap-4">
                           <div className="flex h-16 w-24 flex-none items-center justify-center rounded-xl bg-[#F3F7F5]">
@@ -250,7 +250,7 @@ function SearchContent() {
             {/* Sidebar */}
             <div className="lg:col-span-4">
               <Reveal delay={0.1}><div className="sticky top-24 space-y-4">
-                <div className="card p-5">
+                <div className="card card-3d p-5">
                   <h3 className="text-sm font-semibold text-ink-900">Trip summary</h3>
                   <div className="mt-4 space-y-4">
                     <div className="flex gap-3">
@@ -288,7 +288,7 @@ function SearchContent() {
                   </div>
                 </div>
 
-                <div className="card p-5">
+                <div className="card card-3d p-5">
                   <h3 className="text-sm font-semibold text-ink-900">Why book with GiriCab</h3>
                   <ul className="mt-4 space-y-3">
                     {[

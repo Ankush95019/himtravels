@@ -55,12 +55,12 @@ function Toggle({
         onClick={() => onChange(!checked)}
         className={cn(
           'relative mt-0.5 h-7 w-12 flex-none rounded-full transition-colors duration-300',
-          checked ? 'bg-gradient-to-r from-brand-500 to-brand-700 shadow-glow-brand' : 'bg-sand-200 dark:bg-white/15',
+          checked ? 'bg-gradient-to-r from-brand-500 to-brand-700 shadow-glow-brand' : 'bg-[#C7D2CB] shadow-inner dark:bg-white/15',
         )}
       >
         <span
           className={cn(
-            'absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-transform duration-300 ease-out',
+            'absolute left-0 top-1 h-5 w-5 rounded-full bg-white shadow-md ring-1 ring-black/10 transition-transform duration-300 ease-out',
             checked ? 'translate-x-6' : 'translate-x-1',
           )}
         />

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { LayoutDashboard, CalendarCheck, Car, Route, IndianRupee, Shield, ArrowLeft, LogOut, Mountain, Sparkles, Radar, CloudSnow, TicketPercent, Star, LifeBuoy, Wallet, ScrollText, TrendingUp, BookOpen, BarChart3, ShieldCheck, Gift, Rocket, ToggleLeft, SlidersHorizontal } from 'lucide-react';
+import { LayoutDashboard, CalendarCheck, Car, Route, IndianRupee, Shield, ArrowLeft, LogOut, Mountain, Sparkles, Radar, CloudSnow, TicketPercent, Star, LifeBuoy, Wallet, ScrollText, TrendingUp, BookOpen, BarChart3, ShieldCheck, Gift, Rocket, ToggleLeft, SlidersHorizontal, MapPin } from 'lucide-react';
 import { getAdminSession, clearAdminSession, type AdminSession } from '@/lib/admin-auth';
 
 const navGroups: { label: string; items: { href: string; label: string; icon: typeof LayoutDashboard }[] }[] = [
@@ -29,6 +29,7 @@ const navGroups: { label: string; items: { href: string; label: string; icon: ty
     label: 'Pricing',
     items: [
       { href: '/admin/routes', label: 'Routes', icon: Route },
+      { href: '/admin/stations', label: 'Stations', icon: MapPin },
       { href: '/admin/fare-rules', label: 'Fare rules', icon: IndianRupee },
       { href: '/admin/coupons', label: 'Coupons', icon: TicketPercent },
       { href: '/admin/payouts', label: 'Payouts', icon: Wallet },

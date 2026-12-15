@@ -33,6 +33,12 @@ export class GrowthService {
     if (i >= 0) this.guides[i] = rec as any; else this.guides.push(rec as any);
     return { data: rec };
   }
+  deleteGuide(slug: string) {
+    const i = this.guides.findIndex((g) => g.slug === slug);
+    if (i < 0) throw new NotFoundException('Guide not found');
+    const [rec] = this.guides.splice(i, 1);
+    return { data: { slug: rec.slug, deleted: true } };
+  }
 
   /** WhatsApp BSP webhook (Gupshup/Interakt/Meta WABA POST here). Replies instantly; booking completes in web/app deep link. */
   async handleWhatsApp(body: any) {

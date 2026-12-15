@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { BookOpen, Plus } from 'lucide-react';
+import { BookOpen, Plus, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
 
 const EMPTY = { slug: '', title: '', subtitle: '', bestTime: '', daysRecommended: '', highlights: '', routeTips: '', permits: '', faqs: '' };
@@ -47,7 +47,7 @@ export default function AdminGuides() {
   const field = 'input-field';
   return (
     <div className="grid gap-5">
-      <form onSubmit={submit} className="card p-5">
+      <form onSubmit={submit} className="card card-3d p-5">
         <p className="flex items-center gap-2 font-display text-xl"><BookOpen className="h-5 w-5 text-brand-600" /> Destination guides (CMS)</p>
         <p className="mt-1 text-sm text-[#5A6A66]">Publish/edit SEO guides served at /guides. Lists (highlights, tips, permits) are one item per line; FAQs are “Question | Answer” per line. Saving under an existing slug updates it. ADMIN role required — saves are audit-logged.</p>
         {msg ? <p className="mt-2 text-sm text-brand-700">{msg}</p> : null}
@@ -74,6 +74,7 @@ export default function AdminGuides() {
             <span className="flex items-center gap-3">
               <Link href={`/guides/${g.slug}`} className="text-brand-700 hover:underline">View</Link>
               <button onClick={() => edit(g)} className="text-brand-700 hover:underline">Edit</button>
+              <button onClick={async () => { if (!confirm(`Delete guide "${g.title}"?`)) return; try { await api.deleteGuide(g.slug); setMsg(`Guide "${g.title}" deleted.`); load(); } catch (err: any) { setMsg(err?.message || 'Delete failed — admin login required.'); } }} className="flex items-center gap-1 text-red-600 hover:underline"><Trash2 className="h-3.5 w-3.5" />Delete</button>
             </span>
           </div>
         ))}
