@@ -6,6 +6,7 @@ import { useAppStore } from '@/lib/store';
 import { useHydrated } from '@/lib/use-hydrated';
 import { formatPaise, formatDateTime } from '@/lib/utils';
 import { api, isApiEnabled } from '@/lib/api';
+import { Select } from '@/components/ui/Select';
 
 type Row = {
   id?: string;
@@ -150,17 +151,22 @@ export default function AdminBookingsPage() {
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7A8783]" />
             <input className="input-field py-2.5 pl-9 w-64" placeholder="Search booking, name, phone" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
-          <div className="relative">
-            <Filter className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7A8783]" />
-            <select className="input-field appearance-none py-2.5 pl-9 pr-8" value={status} onChange={(e) => setStatus(e.target.value)}>
-              <option value="ALL">All statuses</option>
-              <option value="PENDING_PAYMENT">Pending payment</option>
-              <option value="CONFIRMED">Confirmed</option>
-              <option value="DRIVER_ASSIGNED">Driver assigned</option>
-              <option value="COMPLETED">Completed</option>
-              <option value="CANCELLED_BY_CUSTOMER">Cancelled</option>
-            </select>
-          </div>
+          <Select
+            icon={Filter}
+            size="sm"
+            value={status}
+            onChange={setStatus}
+            ariaLabel="Filter by status"
+            className="w-52 flex-none"
+            options={[
+              { value: 'ALL', label: 'All statuses' },
+              { value: 'PENDING_PAYMENT', label: 'Pending payment' },
+              { value: 'CONFIRMED', label: 'Confirmed' },
+              { value: 'DRIVER_ASSIGNED', label: 'Driver assigned' },
+              { value: 'COMPLETED', label: 'Completed' },
+              { value: 'CANCELLED_BY_CUSTOMER', label: 'Cancelled' },
+            ]}
+          />
           <button onClick={load} className="btn-secondary py-2.5 px-3" title="Refresh">
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
@@ -216,16 +222,15 @@ export default function AdminBookingsPage() {
                       </div>
                     ) : r.status === 'CONFIRMED' ? (
                       <div className="flex items-center gap-2">
-                        <select
-                          className="input-field py-1.5 px-2 text-xs w-40"
+                        <Select
+                          size="sm"
                           value={selectedDriver[r.id || ''] || ''}
-                          onChange={(e) => r.id && setSelectedDriver((s) => ({ ...s, [r.id!]: e.target.value }))}
-                        >
-                          <option value="">Select driver</option>
-                          {drivers.filter((d) => d.status === 'AVAILABLE' || d.id === selectedDriver[r.id || '']).map((d) => (
-                            <option key={d.id} value={d.id}>{d.name} ({d.vehicleCategorySlug})</option>
-                          ))}
-                        </select>
+                          onChange={(v) => r.id && setSelectedDriver((st) => ({ ...st, [r.id!]: v }))}
+                          ariaLabel="Select driver"
+                          placeholder="Select driver"
+                          className="w-44 flex-none"
+                          options={[{ value: '', label: 'Select driver' }, ...drivers.filter((d) => d.status === 'AVAILABLE' || d.id === selectedDriver[r.id || '']).map((d) => ({ value: d.id, label: `${d.name} (${d.vehicleCategorySlug})` }))]}
+                        />
                         <button
                           className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-60"
                           disabled={assigningId === r.id}

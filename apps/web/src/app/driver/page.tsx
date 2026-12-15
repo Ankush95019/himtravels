@@ -4,6 +4,8 @@ import { Car, ClipboardCheck, IndianRupee, Siren, Clock3, MapPin, LogIn, Navigat
 import { api, isApiEnabled } from '@/lib/api';
 import { formatPaise } from '@/lib/utils';
 import { EMPTY_LEGS_SEED } from '@/lib/platform-data';
+import { Select } from '@/components/ui/Select';
+import { DatePicker } from '@/components/ui/DateTimePicker';
 
 const DEMO_TRIPS = [
   { id: 'GC-DEMO-1', from: 'Chandigarh', to: 'Shimla', pickupAt: 'Today 09:00', customer: 'Priya Sharma', farePaise: 322000, payoutPaise: 283360, status: 'ASSIGNED' },
@@ -115,13 +117,11 @@ export default function DriverPwaPage() {
         <p className="mt-1 text-sm text-[#5A6A66]">Finish a drop, tell us where you are — we match empty-leg cars heading your way home, so you never run back empty. Claim instantly; ops confirms customer details.</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           <label className="text-sm font-medium text-[#5A6A66]">I am finishing at
-            <select value={currentCity} onChange={(e) => setCurrentCity(e.target.value)} className="input-field mt-1">{RETURN_CITIES.map((c) => <option key={c}>{c}</option>)}</select></label>
+            <Select value={currentCity} onChange={setCurrentCity} ariaLabel="Current city" className="mt-1" options={RETURN_CITIES.map((c) => ({ value: c, label: c }))} /></label>
           <label className="text-sm font-medium text-[#5A6A66]">Home / base city
-            <select value={homeCity} onChange={(e) => setHomeCity(e.target.value)} className="input-field mt-1">{RETURN_CITIES.map((c) => <option key={c}>{c}</option>)}</select></label>
+            <Select value={homeCity} onChange={setHomeCity} ariaLabel="Home city" className="mt-1" options={RETURN_CITIES.map((c) => ({ value: c, label: c }))} /></label>
           <label className="text-sm font-medium text-[#5A6A66]">My vehicle
-            <select value={retVehicle} onChange={(e) => setRetVehicle(e.target.value)} className="input-field mt-1">
-              <option value="">Any</option><option value="HATCHBACK">Hatchback</option><option value="SEDAN">Sedan</option><option value="SUV_ERtIGA">SUV (Ertiga-class)</option><option value="SUV_INNOVA_CRYSTA">Premium SUV (Innova Crysta)</option><option value="TEMPO_TRAVELLER_12">Tempo Traveller 12</option>
-            </select></label>
+            <Select value={retVehicle} onChange={setRetVehicle} ariaLabel="Vehicle" placeholder="Any" className="mt-1" options={[{ value: '', label: 'Any vehicle' }, { value: 'HATCHBACK', label: 'Hatchback' }, { value: 'SEDAN', label: 'Sedan' }, { value: 'SUV_ERtIGA', label: 'SUV (Ertiga-class)' }, { value: 'SUV_INNOVA_CRYSTA', label: 'Premium SUV (Innova Crysta)' }, { value: 'TEMPO_TRAVELLER_12', label: 'Tempo Traveller 12' }]} /></label>
         </div>
         <div className="mt-4 grid gap-3 md:grid-cols-2">
           {suggestions.map((l: any) => (
@@ -145,7 +145,7 @@ export default function DriverPwaPage() {
         <p className="mt-1 text-sm text-[#5A6A66]">Share document details — our Verification Officer checks each one. All six verified (and none expired) clears you for GiriCab trips.</p>
         <div className="mt-3">
           <label className="text-sm font-medium text-[#5A6A66]">Driver
-            <select value={kycDriverId} onChange={(e) => setKycDriverId(e.target.value)} className="input-field mt-1 max-w-xs">{driverOptions.map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+            <Select value={kycDriverId} onChange={setKycDriverId} ariaLabel="Driver" className="mt-1 max-w-xs" options={driverOptions.map((d: any) => ({ value: d.id, label: d.name }))} /></label>
         </div>
         {kyc ? (
           <>
@@ -169,11 +169,11 @@ export default function DriverPwaPage() {
             </div>
             <div className="mt-4 grid gap-3 rounded-xl border border-[#ECEAE5] p-3.5 sm:grid-cols-4">
               <label className="text-sm font-medium text-[#5A6A66]">Document
-                <select value={kycDoc} onChange={(e) => setKycDoc(e.target.value)} className="input-field mt-1">{Object.keys(KYC_LABELS).map((d) => <option key={d} value={d}>{KYC_LABELS[d]}</option>)}</select></label>
+                <Select value={kycDoc} onChange={setKycDoc} ariaLabel="Document" className="mt-1" options={Object.keys(KYC_LABELS).map((d) => ({ value: d, label: KYC_LABELS[d] }))} /></label>
               <label className="text-sm font-medium text-[#5A6A66]">Number
                 <input value={kycNum} onChange={(e) => setKycNum(e.target.value)} placeholder="e.g. HP01B7788" className="input-field mt-1" /></label>
               <label className="text-sm font-medium text-[#5A6A66]">Expiry date
-                <input type="date" value={kycExp} onChange={(e) => setKycExp(e.target.value)} className="input-field mt-1" /></label>
+                <DatePicker value={kycExp} onChange={setKycExp} ariaLabel="Expiry date" placeholder="Expiry date" minKey="2000-01-01" className="mt-1" /></label>
               <button onClick={() => void submitKyc()} disabled={!kycNum.trim()} className="btn-primary self-end disabled:opacity-50">Submit document</button>
             </div>
           </>

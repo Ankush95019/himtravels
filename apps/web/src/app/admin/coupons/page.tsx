@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { TicketPercent, Plus } from 'lucide-react';
 import { api } from '@/lib/api';
+import { Select } from '@/components/ui/Select';
 import { formatPaise } from '@/lib/utils';
 
 export default function AdminCoupons() {
@@ -19,7 +20,7 @@ export default function AdminCoupons() {
         {msg ? <p className="mt-2 text-sm text-brand-700">{msg}</p> : null}
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
           <input required placeholder="CODE" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase() })} className="input-field" />
-          <select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} className="input-field"><option>PERCENT</option><option>FLAT</option></select>
+          <Select value={f.type} onChange={(v) => setF({ ...f, type: v })} ariaLabel="Coupon type" options={[{ value: 'PERCENT', label: 'Percent off' }, { value: 'FLAT', label: 'Flat amount off' }]} />
           <input type="number" placeholder={f.type === 'PERCENT' ? '% off' : '₹ off'} value={f.value} onChange={(e) => setF({ ...f, value: Number(e.target.value) })} className="input-field" />
           <input type="number" placeholder="Max discount ₹" value={f.maxDiscountPaise / 100} onChange={(e) => setF({ ...f, maxDiscountPaise: Number(e.target.value) * 100 })} className="input-field" />
           <input type="number" placeholder="Min booking ₹" value={f.minBookingTotalPaise / 100} onChange={(e) => setF({ ...f, minBookingTotalPaise: Number(e.target.value) * 100 })} className="input-field" />

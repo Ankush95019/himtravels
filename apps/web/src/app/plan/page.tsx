@@ -6,6 +6,7 @@ import { Sparkles, MapPin, Car, ArrowRight } from 'lucide-react';
 import { api, isApiEnabled } from '@/lib/api';
 import { formatPaise } from '@/lib/utils';
 import { useAppStore } from '@/lib/store';
+import { Select } from '@/components/ui/Select';
 
 const DESTS = [
   { id: 'shimla', label: 'Shimla (2–3 days)' }, { id: 'manali', label: 'Manali (3–4 days)' },
@@ -46,7 +47,7 @@ function PlanInner() {
       <p className="mt-3 max-w-2xl text-[#5A6A66]">Day-wise itinerary with en-route stops, stay areas and a cab estimate. Prices always come from the fare engine (locked at booking); the planner only suggests — AI narration enhances it when configured, never the pricing.</p>
 
       <div className="card mt-8 grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-5">
-        <div><label className="label-text">Destination</label><select value={to} onChange={(e) => setTo(e.target.value)} className="input-field">{DESTS.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}</select></div>
+        <div><label className="label-text">Destination</label><Select value={to} onChange={setTo} ariaLabel="Destination" options={DESTS.map((d) => ({ value: d.id, label: d.label }))} /></div>
         <div><label className="label-text">Days</label><input type="number" min={1} max={10} value={days} onChange={(e) => setDays(Number(e.target.value))} className="input-field" /></div>
         <div><label className="label-text">Travellers</label><input type="number" min={1} max={17} value={travellers} onChange={(e) => setTravellers(Number(e.target.value))} className="input-field" /></div>
         <div><label className="label-text">Budget ₹ (optional)</label><input type="number" placeholder="e.g. 45000" value={budget} onChange={(e) => setBudget(e.target.value)} className="input-field" /></div>

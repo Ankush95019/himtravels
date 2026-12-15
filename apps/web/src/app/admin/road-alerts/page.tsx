@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { CloudSnow, Send } from 'lucide-react';
 import { api } from '@/lib/api';
+import { Select } from '@/components/ui/Select';
 import { ROAD_ALERTS_SEED } from '@/lib/platform-data';
 
 export default function AdminRoadAlerts() {
@@ -18,7 +19,7 @@ export default function AdminRoadAlerts() {
         {msg ? <p className="mt-2 text-sm text-brand-700">{msg}</p> : null}
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <input required placeholder="Stretch (e.g. Jalori Pass NH-305)" value={f.stretch} onChange={(e) => setF({ ...f, stretch: e.target.value })} className="input-field" />
-          <div className="grid grid-cols-2 gap-3"><select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })} className="input-field"><option>OPEN</option><option>SLOW</option><option>CAUTION</option><option>SNOW</option><option>BLOCKED</option></select><select value={f.severity} onChange={(e) => setF({ ...f, severity: e.target.value })} className="input-field"><option>LOW</option><option>MEDIUM</option><option>HIGH</option></select></div>
+          <div className="grid grid-cols-2 gap-3"><Select value={f.status} onChange={(v) => setF({ ...f, status: v })} ariaLabel="Status" options={['OPEN', 'SLOW', 'CAUTION', 'SNOW', 'BLOCKED'].map((v) => ({ value: v, label: v }))} /><Select value={f.severity} onChange={(v) => setF({ ...f, severity: v })} ariaLabel="Severity" options={['LOW', 'MEDIUM', 'HIGH'].map((v) => ({ value: v, label: v }))} /></div>
           <input placeholder="From" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} className="input-field" />
           <input placeholder="To" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} className="input-field" />
           <textarea placeholder="What travellers need to know" value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} className="input-field sm:col-span-2" rows={2} />

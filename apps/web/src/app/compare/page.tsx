@@ -5,6 +5,7 @@ import { ROUTES, LOCATIONS, getFareRule } from '@/lib/data';
 import { formatPaise } from '@/lib/utils';
 import { computeFare } from '@/lib/pricing';
 import { cn } from '@/lib/utils';
+import { Select } from '@/components/ui/Select';
 
 const ICONS: Record<string, any> = { CAB: Car, VOLVO_BUS: Bus, SELF_DRIVE: KeyRound };
 export default function ComparePage() {
@@ -28,8 +29,8 @@ export default function ComparePage() {
       <p className="mt-3 max-w-2xl text-[#5A6A66]">We show cab vs Volvo bus vs self-drive on real corridor distances — no dark patterns. For a family of 4, a private cab often wins; solo on a budget, the bus might. You decide.</p>
       <div className="card mt-8 p-5">
         <div className="grid gap-4 sm:grid-cols-2">
-          <div><label className="label-text">Route</label><select value={routeId} onChange={(e) => setRouteId(e.target.value)} className="input-field">{popular.map((r) => <option key={r.id} value={r.id}>{LOCATIONS.find((l) => l.id === r.fromId)?.name} → {LOCATIONS.find((l) => l.id === r.toId)?.name} ({Math.round(r.distanceMeters / 1000)} km)</option>)}</select></div>
-          <div><label className="label-text">Passengers</label><select value={pax} onChange={(e) => setPax(Number(e.target.value))} className="input-field">{[1,2,3,4,5,6].map((n) => <option key={n} value={n}>{n} passenger{n > 1 ? 's' : ''}</option>)}</select></div>
+          <div><label className="label-text">Route</label><Select value={routeId} onChange={setRouteId} ariaLabel="Route" options={popular.map((r) => ({ value: r.id, label: `${LOCATIONS.find((l) => l.id === r.fromId)?.name} → ${LOCATIONS.find((l) => l.id === r.toId)?.name} (${Math.round(r.distanceMeters / 1000)} km)` }))} /></div>
+          <div><label className="label-text">Passengers</label><Select value={String(pax)} onChange={(v) => setPax(Number(v))} ariaLabel="Passengers" options={[1,2,3,4,5,6].map((n) => ({ value: String(n), label: `${n} passenger${n > 1 ? 's' : ''}` }))} /></div>
         </div>
         <div className="mt-5 grid gap-4 md:grid-cols-3">
           {rows.map((r) => { const Icon = ICONS[r.mode]; const best = r.mode === 'CAB' && pax >= 3; return (

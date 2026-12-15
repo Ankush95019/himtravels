@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Radar, Trophy } from 'lucide-react';
 import { api } from '@/lib/api';
+import { Select } from '@/components/ui/Select';
 
 export default function DispatchPage() {
   const [drivers, setDrivers] = useState<any[]>([]);
@@ -21,7 +22,7 @@ export default function DispatchPage() {
         <p className="flex items-center gap-2 font-display text-xl"><Radar className="h-5 w-5 text-brand-600" /> Smart dispatch suggestions (Phase 2)</p>
         <p className="mt-1 text-sm text-[#5A6A66]">Scores drivers by rating, hill-certified badge, exact category, availability, proximity and return-leg matching. Ops stays in control — suggestions never auto-assign silently; every accept-window fallback is audited.</p>
         <div className="mt-4 flex flex-wrap gap-3">
-          <select value={cat} onChange={(e) => setCat(e.target.value)} className="input-field w-52"><option>SEDAN</option><option>HATCHBACK</option><option>SUV_ERtIGA</option><option>SUV_INNOVA_CRYSTA</option><option>TEMPO_TRAVELLER_12</option></select>
+          <Select value={cat} onChange={setCat} ariaLabel="Vehicle category" className="w-52 flex-none" options={['SEDAN', 'HATCHBACK', 'SUV_ERtIGA', 'SUV_INNOVA_CRYSTA', 'TEMPO_TRAVELLER_12'].map((v) => ({ value: v, label: v }))} />
           <input value={dest} onChange={(e) => setDest(e.target.value)} placeholder="Destination city (return-leg)" className="input-field w-56" />
           <button onClick={suggest} className="btn-primary">Rank drivers</button>
         </div>

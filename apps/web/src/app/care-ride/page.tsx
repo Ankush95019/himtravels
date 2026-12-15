@@ -3,6 +3,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { HeartPulse, Clock3, Accessibility, ArrowRight } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
+import { TimePicker } from '@/components/ui/DateTimePicker';
 
 export default function CareRidePage() {
   const setSearch = useAppStore((s) => s.setSearch);
@@ -16,7 +17,7 @@ export default function CareRidePage() {
       <p className="mt-3 max-w-2xl text-[#5A6A66]">Thousands of Himachal families travel to PGIMER, Fortis and Max Mohali every week. Care Ride times the pickup around your hospital appointment, the driver waits while you’re inside, and the return is flexible — no haggling at 2 AM outside the emergency gate.</p>
       <div className="mt-8 grid gap-4 md:grid-cols-3">
         <div className="card p-5"><Clock3 className="h-6 w-6 text-brand-600" /><p className="mt-2 font-semibold">Appointment-aware pickup</p><p className="mt-1 text-sm text-[#5A6A66]">Tell us your OPD slot; we back-time the hill departure with a buffer for Shimla-highway traffic.</p>
-          <label className="label-text mt-4">OPD appointment time<input type="time" value={appt} onChange={(e) => setAppt(e.target.value)} className="input-field mt-1" /></label></div>
+          <div className="mt-4"><span className="label-text">OPD appointment time</span><TimePicker value={appt} onChange={setAppt} className="mt-1" /></div></div>
         <div className="card p-5"><Accessibility className="h-6 w-6 text-brand-600" /><p className="mt-2 font-semibold">Wheelchair-friendly vehicles</p><p className="mt-1 text-sm text-[#5A6A66]">Easy-access cars, attendant seating, step-free loading help and patient-first drivers.</p></div>
         <div className="card p-5"><HeartPulse className="h-6 w-6 text-brand-600" /><p className="mt-2 font-semibold">Wait-at-hospital packages</p><p className="mt-1 text-sm text-[#5A6A66]">Wait 2–4 hrs included plans (<b>WAIT_AT_HOSPITAL</b>), flexible return when discharged. Coupon <b>CARE200</b> = ₹200 off.</p></div>
       </div>

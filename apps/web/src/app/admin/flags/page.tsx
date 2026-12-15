@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { ToggleLeft, RefreshCw, Power, Percent, Users } from 'lucide-react';
 import { api } from '@/lib/api';
+import { Select } from '@/components/ui/Select';
 
 const AUDIENCES = ['ALL', 'ADMINS', 'DRIVERS', 'CUSTOMERS'];
 
@@ -79,9 +80,7 @@ export default function AdminFlags() {
         <div className="mt-4 flex flex-wrap gap-2">
           <input value={newKey} onChange={(e) => setNewKey(e.target.value)} placeholder="new_flag_key" className="input-field max-w-[200px] flex-1" />
           <input value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder="What does it control?" className="input-field max-w-[260px] flex-1" />
-          <select value={newAudience} onChange={(e) => setNewAudience(e.target.value)} className="input-field max-w-[160px]" aria-label="Audience">
-            {AUDIENCES.map((a) => <option key={a} value={a}>{a}</option>)}
-          </select>
+          <Select value={newAudience} onChange={setNewAudience} ariaLabel="Audience" size="sm" className="w-40 flex-none" options={AUDIENCES.map((a) => ({ value: a, label: a }))} />
           <input value={newPct} onChange={(e) => setNewPct(e.target.value)} placeholder="Rollout %" className="input-field max-w-[110px]" inputMode="numeric" />
           <button onClick={() => void create()} disabled={!newKey.trim() || busyKey === '__new__'} className="btn-primary disabled:opacity-50">
             <ToggleLeft className="h-4 w-4" /> Create flag
@@ -128,15 +127,15 @@ export default function AdminFlags() {
               </button>
               <label className="text-sm text-[#5A6A66]">
                 Audience
-                <select
+                <Select
                   value={f.audience}
                   disabled={busyKey === f.key}
-                  onChange={(e) => void patch(f.key, { audience: e.target.value })}
-                  className="input-field ml-2 w-[140px] disabled:opacity-50"
-                  aria-label={`Audience for ${f.key}`}
-                >
-                  {AUDIENCES.map((a) => <option key={a} value={a}>{a}</option>)}
-                </select>
+                  onChange={(v) => void patch(f.key, { audience: v })}
+                  className="ml-2 w-[140px] flex-none align-middle"
+                  size="sm"
+                  ariaLabel={`Audience for ${f.key}`}
+                  options={AUDIENCES.map((a) => ({ value: a, label: a }))}
+                />
               </label>
             </div>
 
