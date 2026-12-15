@@ -89,7 +89,7 @@ export function Header() {
 
   return (
     <header className={cn(
-      'sticky top-0 z-50 border-b border-[#E8E3DA]/80 bg-[#FCFAF7]/90 backdrop-blur-xl transition-shadow duration-300',
+      'sticky top-0 z-50 border-b border-[#E8E3DA]/80 bg-[#FCFAF7]/90 backdrop-blur-xl transition-shadow duration-300 dark:border-white/10 dark:bg-[#0E1714]/90',
       scrolled && 'shadow-[0_10px_36px_rgba(18,40,32,0.10)]',
     )}>
       <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-brand-600 via-saffron-400 to-coral-400" />
@@ -107,10 +107,10 @@ export function Header() {
             <MountainLogo />
           </div>
           <div className="flex flex-col leading-none">
-            <span className="font-display text-[22px] font-semibold tracking-tight text-brand-800">
+            <span className="font-display text-[22px] font-semibold tracking-tight text-brand-800 dark:text-brand-100">
               Giri<span className="text-saffron-500">Cab</span>
             </span>
-            <span className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-[#6B7C76]">
+            <span className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-[#6B7C76] dark:text-[#8FA79B]">
               Hill rides, done right
             </span>
           </div>
@@ -125,8 +125,8 @@ export function Header() {
                 href={link.href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'nav-link rounded-lg px-3.5 py-2 text-sm font-medium transition-all duration-200 hover:bg-brand-50',
-                  active ? 'text-brand-700' : 'text-[#4D5F59] hover:text-brand-700',
+                  'nav-link rounded-lg px-3.5 py-2 text-sm font-medium transition-all duration-200 hover:bg-brand-50 dark:hover:bg-white/[0.07]',
+                  active ? 'text-brand-700 dark:text-brand-300' : 'text-[#4D5F59] hover:text-brand-700 dark:text-[#B9CBC2] dark:hover:text-brand-200',
                 )}
               >
                 {t(link.key)}
@@ -145,14 +145,14 @@ export function Header() {
 
         <div className="hidden items-center gap-3 lg:flex">
           <label className="sr-only" htmlFor="lang-select">Language</label>
-          <Globe className="h-4 w-4 text-[#6B7C76]" aria-hidden />
+          <Globe className="h-4 w-4 text-[#6B7C76] dark:text-[#8FA79B]" aria-hidden />
           <Select id="lang-select" ariaLabel="Language" size="sm" value={lang} onChange={(v) => setLang(v as Lang)} options={[{ value: 'en', label: 'EN' }, { value: 'hi', label: 'हिंदी' }, { value: 'pa', label: 'ਪੰਜਾਬੀ' }]} className="w-auto flex-none" />
           <motion.button
             type="button"
             onClick={toggleDark}
             whileTap={{ scale: 0.9 }}
             aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E8E3DA] bg-white text-[#4D5F59] transition-colors hover:border-brand-300 hover:text-brand-700"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E8E3DA] bg-white text-[#4D5F59] transition-colors hover:border-brand-300 hover:text-brand-700 dark:border-white/15 dark:bg-white/5 dark:text-[#C9D8D0] dark:hover:text-brand-200"
           >
             <AnimatePresence mode="wait" initial={false}>
               <motion.span
@@ -169,7 +169,7 @@ export function Header() {
           </motion.button>
           <a
             href="tel:+919800000000"
-            className="group flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-medium text-[#4D5F59] transition-colors hover:text-brand-700"
+            className="group flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-medium text-[#4D5F59] transition-colors hover:text-brand-700 dark:text-[#B9CBC2] dark:hover:text-brand-200"
           >
             <Phone className="h-4 w-4 text-brand-600 transition-transform duration-300 group-hover:-rotate-12 group-hover:scale-110" aria-hidden />
             <span className="hidden xl:inline">+91 98000 00000</span>
@@ -188,7 +188,7 @@ export function Header() {
             'inline-flex h-10 w-10 items-center justify-center rounded-xl border shadow-sm transition-all duration-300 lg:hidden',
             open
               ? 'border-brand-600 bg-brand-600 text-white shadow-glow-brand'
-              : 'border-[#D8D3C9] bg-white text-ink-900 hover:border-brand-300 hover:text-brand-700',
+              : 'border-[#D8D3C9] bg-white text-ink-900 hover:border-brand-300 hover:text-brand-700 dark:border-white/15 dark:bg-white/5 dark:text-white dark:hover:text-brand-200',
           )}
           aria-label={open ? 'Close menu' : 'Open menu'}
           aria-expanded={open}
@@ -221,7 +221,7 @@ export function Header() {
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: reduce ? 0.01 : 0.38, ease: [0.22, 1, 0.36, 1] }}
-            className="overflow-hidden border-t border-[#E6E2DA] bg-gradient-to-b from-[#FFF9F1] to-[#FBFAF7] shadow-[0_24px_50px_rgba(18,40,32,0.12)] lg:hidden"
+            className="overflow-hidden border-t border-[#E6E2DA] bg-gradient-to-b from-[#FFF9F1] to-[#FBFAF7] shadow-[0_24px_50px_rgba(18,40,32,0.12)] lg:hidden dark:border-white/10 dark:from-[#15231E] dark:to-[#0E1714]"
           >
             <motion.nav
               className="container-page flex max-h-[calc(100dvh-72px)] flex-col gap-1 overflow-y-auto py-4"
@@ -243,8 +243,8 @@ export function Header() {
                       className={cn(
                         'group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 active:scale-[0.98]',
                         active
-                          ? 'bg-brand-50 text-brand-800 ring-1 ring-brand-200'
-                          : 'text-[#3E4F4A] hover:bg-brand-50 hover:text-brand-700',
+                          ? 'bg-brand-50 text-brand-800 ring-1 ring-brand-200 dark:bg-brand-500/15 dark:text-brand-100 dark:ring-brand-400/30'
+                          : 'text-[#3E4F4A] hover:bg-brand-50 hover:text-brand-700 dark:text-[#D7E4DD] dark:hover:bg-white/[0.07] dark:hover:text-brand-100',
                       )}
                     >
                       <span className={cn(
@@ -260,10 +260,10 @@ export function Header() {
                 );
               })}
 
-              <motion.div variants={panelItem} className="mt-3 border-t border-[#E6E2DA] pt-4">
+              <motion.div variants={panelItem} className="mt-3 border-t border-[#E6E2DA] pt-4 dark:border-white/10">
                 <div className="flex items-center justify-between gap-3 px-1 pb-4">
                   <div className="flex items-center gap-2">
-                    <Globe className="h-4 w-4 text-[#6B7C76]" aria-hidden />
+                    <Globe className="h-4 w-4 text-[#6B7C76] dark:text-[#8FA79B]" aria-hidden />
                     <label className="sr-only" htmlFor="lang-select-mobile">Language</label>
                     <Select id="lang-select-mobile" ariaLabel="Language" size="sm" value={lang} onChange={(v) => setLang(v as Lang)} options={[{ value: 'en', label: 'EN' }, { value: 'hi', label: 'हिंदी' }, { value: 'pa', label: 'ਪੰਜਾਬੀ' }]} className="w-auto flex-none" />
                   </div>
@@ -271,7 +271,7 @@ export function Header() {
                     type="button"
                     onClick={toggleDark}
                     aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-                    className="flex h-9 items-center gap-2 rounded-lg border border-[#E8E3DA] bg-white px-3 text-sm font-medium text-[#4D5F59] transition-all hover:border-brand-300 hover:text-brand-700 active:scale-95"
+                    className="flex h-9 items-center gap-2 rounded-lg border border-[#E8E3DA] bg-white px-3 text-sm font-medium text-[#4D5F59] transition-all hover:border-brand-300 hover:text-brand-700 active:scale-95 dark:border-white/15 dark:bg-white/5 dark:text-[#C9D8D0]"
                   >
                     {dark ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
                     {dark ? 'Light' : 'Dark'}
@@ -279,11 +279,11 @@ export function Header() {
                 </div>
                 <a
                   href="tel:+919800000000"
-                  className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-[#3E4F4A] transition-colors hover:text-brand-700"
+                  className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-[#3E4F4A] transition-colors hover:text-brand-700 dark:text-[#D7E4DD]"
                 >
                   <Phone className="h-4 w-4 text-brand-600" aria-hidden />
                   +91 98000 00000
-                  <span className="ml-1 text-xs text-[#7A8783]">(24x7 support)</span>
+                  <span className="ml-1 text-xs text-[#7A8783] dark:text-[#8FA79B]">(24x7 support)</span>
                 </a>
                 <Link href="/search" onClick={() => setOpen(false)} className="btn-primary mt-2 w-full justify-center">
                   <MapPin className="h-4 w-4" aria-hidden />

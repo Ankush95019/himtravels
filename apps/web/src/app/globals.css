@@ -294,6 +294,15 @@ a, button, select, input, label { -webkit-tap-highlight-color: transparent; }
 .dark .card, .dark .card-glass { background: var(--card); border-color: var(--border); color: var(--fg); }
 .dark .input-field { background: #1B2823; border-color: var(--border); color: var(--fg); }
 .dark .input-field::placeholder { color: #7E938A; }
+/* Text inside dark-flipped cards: ink headings and muted grays stay readable */
+.dark .card [class*="text-ink-"], .dark .card-glass [class*="text-ink-"] { color: var(--fg); }
+.dark .card [class*="text-[#5"], .dark .card [class*="text-[#4"], .dark .card [class*="text-[#3"] { color: #A9BDB3; }
+.dark .label-text { color: #9DB3AA; }
+/* Page-level headings/grays sitting directly on the dark body background */
+.dark main > div :is(h1, h2, h3, h4) { color: var(--fg); }
+.dark main > div [class*="text-[#5"]:not([class*="bg-"]),
+.dark main > div [class*="text-[#4"]:not([class*="bg-"]) { color: #A9BDB3; }
+.dark .eyebrow { background: rgba(63, 163, 124, 0.14); border-color: rgba(132, 197, 164, 0.35); color: #A7D8BE; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
