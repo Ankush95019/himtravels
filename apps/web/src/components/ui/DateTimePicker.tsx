@@ -351,7 +351,7 @@ function Trigger({
           iconClassName,
         )}
       />
-      <span className={cn('truncate', display ? 'text-[var(--fg)]' : 'text-[#8A9692] dark:text-[#7E938A]')}>
+      <span title={display || undefined} className={cn('truncate', display ? 'text-[var(--fg)]' : 'text-[#8A9692] dark:text-[#7E938A]')}>
         {display || placeholder}
       </span>
       <ChevronDown

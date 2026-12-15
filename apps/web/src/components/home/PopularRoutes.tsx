@@ -63,10 +63,11 @@ export function PopularRoutes() {
                 <TiltCard className="h-full rounded-[inherit]" maxTilt={5}>
                 <Link
                   href={`/routes/${route.slug}`}
-                  className="group card flex h-full flex-col overflow-hidden transition-all duration-300 hover:-translate-y-1.5 hover:shadow-lift hover:border-brand-200/80"
+                  className="group card flex h-full flex-col overflow-hidden transition-all duration-300 hover:shadow-glow-brand hover:border-brand-300/80"
                 >
                   <div className="relative h-40 overflow-hidden bg-gradient-to-br from-brand-100 via-[#E8F1EC] to-saffron-50">
                     <RouteArtwork from={from.name} to={to.name} />
+                    <div className="pointer-events-none absolute inset-0 z-10 -translate-x-[160%] skew-x-[-18deg] bg-gradient-to-r from-transparent via-white/35 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-[160%]" aria-hidden="true" />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/[0.06] to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
                     {route.isHillRoute && (
                       <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-brand-700 shadow-sm backdrop-blur ring-1 ring-black/5">
@@ -86,7 +87,7 @@ export function PopularRoutes() {
                           to {to.name}
                         </h3>
                       </div>
-                      <span className="mt-1 flex h-9 w-9 flex-none items-center justify-center rounded-full bg-brand-50 text-brand-700 ring-1 ring-brand-100 transition-all duration-300 group-hover:bg-brand-600 group-hover:text-white group-hover:ring-brand-600 group-hover:shadow-soft">
+                      <span className="mt-1 flex h-9 w-9 flex-none items-center justify-center rounded-full bg-brand-50 text-brand-700 ring-1 ring-brand-100 transition-all duration-300 group-hover:bg-brand-600 group-hover:text-white group-hover:ring-brand-600 group-hover:shadow-soft group-hover:-rotate-45">
                         <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
                       </span>
                     </div>
@@ -105,7 +106,7 @@ export function PopularRoutes() {
                     <div className="mt-5 flex items-end justify-between border-t border-[#ECEAE5] pt-4">
                       <div>
                         <p className="text-xs text-[#7A8783]">One-way sedan from</p>
-                        <p className="mt-0.5 text-lg font-semibold text-ink-950">
+                        <p className="fare-underline mt-0.5 w-fit text-lg font-semibold text-ink-950">
                           {quote ? formatPaise(quote.totalPaise) : '—'}
                           <span className="ml-1 text-xs font-normal text-[#7A8783]">all-in</span>
                         </p>

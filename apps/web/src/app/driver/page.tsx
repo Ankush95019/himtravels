@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Car, ClipboardCheck, IndianRupee, Siren, Clock3, MapPin, LogIn, Navigation, ShieldCheck } from 'lucide-react';
+import { Car, ClipboardCheck, IndianRupee, Siren, Clock3, MapPin, LogIn, Navigation, ShieldCheck, SearchX } from 'lucide-react';
 import { api, isApiEnabled } from '@/lib/api';
 import { formatPaise } from '@/lib/utils';
 import { EMPTY_LEGS_SEED } from '@/lib/platform-data';
@@ -137,7 +137,12 @@ export default function DriverPwaPage() {
             </article>
           ))}
         </div>
-        {suggestions.length === 0 ? <p className="mt-3 text-sm text-[#7A8783]">No return trips from {currentCity} right now. Try a nearby city — new empty legs appear daily.</p> : null}
+        {suggestions.length === 0 ? (
+          <div className="mt-3 flex items-center gap-3 rounded-2xl border border-dashed border-brand-200 bg-brand-50/60 px-4 py-4 text-sm text-[#5A6A66] dark:border-brand-400/30 dark:bg-brand-500/10 dark:text-[#A9BDB3]">
+            <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-white text-brand-600 shadow-sm dark:bg-white/10 dark:text-brand-300"><SearchX className="h-5 w-5" aria-hidden /></span>
+            <span>No return trips from <b className="text-brand-800 dark:text-brand-100">{currentCity}</b> right now — try a nearby city; new empty legs appear daily.</span>
+          </div>
+        ) : null}
       </div>
 
       <div className="card mt-6 p-5">

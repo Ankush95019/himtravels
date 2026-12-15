@@ -29,7 +29,18 @@ export default function MyBookingsPage() {
         </div>
 
         {!hydrated ? (
-          <div className="mt-10 text-sm text-[#6B7C76]">Loading...</div>
+          <div className="mt-10 space-y-4" aria-busy="true" aria-label="Loading your bookings">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="card p-5 sm:p-6">
+                <div className="flex items-center gap-3">
+                  <div className="h-4 w-32 animate-pulse rounded bg-sand-200/80" />
+                  <div className="h-5 w-20 animate-pulse rounded-full bg-brand-100/80" />
+                </div>
+                <div className="mt-4 h-4 w-2/3 animate-pulse rounded bg-sand-200/70" />
+                <div className="mt-2 h-4 w-1/2 animate-pulse rounded bg-sand-200/70" />
+              </div>
+            ))}
+          </div>
         ) : bookings.length === 0 ? (
           <div className="card mt-10 p-10 text-center">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-700">

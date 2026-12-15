@@ -83,7 +83,7 @@ export function Footer() {
             <ul className="mt-4 space-y-2.5">
               {routeLinks.map((l) => (
                 <li key={l.href}>
-                  <Link href={l.href} className="group inline-flex items-center gap-1 text-sm text-[#5A6A66] dark:text-[#A9BDB3] transition-colors hover:text-brand-700 dark:hover:text-brand-300">
+                  <Link href={l.href} className="group inline-flex items-center gap-1 text-sm text-[#5A6A66] dark:text-[#A9BDB3] transition-all duration-300 hover:text-brand-700 dark:hover:text-brand-300 group-hover:translate-x-1">
                     <span className="bg-gradient-to-r from-brand-700 to-brand-700 bg-[length:0%_1px] bg-left-bottom bg-no-repeat transition-all duration-300 group-hover:bg-[length:100%_1px]">{l.label}</span>
                   </Link>
                 </li>
@@ -96,7 +96,7 @@ export function Footer() {
             <ul className="mt-4 space-y-2.5">
               {companyLinks.map((l) => (
                 <li key={l.href}>
-                  <Link href={l.href} className="group inline-flex items-center gap-1 text-sm text-[#5A6A66] dark:text-[#A9BDB3] transition-colors hover:text-brand-700 dark:hover:text-brand-300">
+                  <Link href={l.href} className="group inline-flex items-center gap-1 text-sm text-[#5A6A66] dark:text-[#A9BDB3] transition-all duration-300 hover:text-brand-700 dark:hover:text-brand-300 group-hover:translate-x-1">
                     <span className="bg-gradient-to-r from-brand-700 to-brand-700 bg-[length:0%_1px] bg-left-bottom bg-no-repeat transition-all duration-300 group-hover:bg-[length:100%_1px]">{l.label}</span>
                   </Link>
                 </li>
@@ -106,7 +106,7 @@ export function Footer() {
             <ul className="mt-4 space-y-2.5">
               <li><span className="text-sm text-[#5A6A66] dark:text-[#A9BDB3]">Attach your car <span className="text-[10px] text-saffron-600 font-medium">(soon)</span></span></li>
               <li><span className="text-sm text-[#5A6A66] dark:text-[#A9BDB3]">Hotel / agent portal <span className="text-[10px] text-saffron-600 font-medium">(soon)</span></span></li>
-              <li><Link href="/admin" className="text-sm text-[#5A6A66] dark:text-[#A9BDB3] transition-colors hover:text-brand-700 dark:hover:text-brand-300 inline-flex items-center gap-1">Admin demo <ArrowUpRight className="h-3 w-3" /></Link></li>
+              <li><Link href="/admin" className="text-sm text-[#5A6A66] dark:text-[#A9BDB3] transition-all duration-300 hover:text-brand-700 dark:hover:text-brand-300 group-hover:translate-x-1 inline-flex items-center gap-1">Admin demo <ArrowUpRight className="h-3 w-3" /></Link></li>
             </ul>
           </div>
 
