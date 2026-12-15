@@ -59,3 +59,12 @@ Demo logins: customer OTP any phone (dev code **123456** outside production); ad
 3. Onboard first 10 drivers/vehicles with documents; verify Hill-Certified badges.
 4. Lawyer-review policy pages; register GST/aggregator as applicable.
 5. Ship driver PWA to drivers; launch Chandigarh ↔ Shimla/Manali/Dharamshala; watch search logs for next-city demand (Phase 5 playbook in spec §16).
+
+## Post-launch product slices (2026-12-15, stacked on PR #5 — merge pending)
+
+1. **SEO content** — sitemap.xml (49 URLs), robots.txt, guides expanded to 9 (added Kasol, Jibhi-Tirthan, Bir-Billing, Dalhousie).
+2. **Driver return trips** — `GET /v1/driver/return-trips` + one-tap claim (`DRIVER_RETURN_CLAIM` audit) with HOME/TOWARD_HOME/ON_THE_WAY matching; Driver PWA section with current-city/home selectors.
+3. **Admin analytics** — `GET /v1/admin/analytics/overview` (ADMIN-only): bookings by status, earned vs pipeline gross, flat 12% commission, cancellation rate, top unserved routes, supply/support/payout totals. Page at `/admin/analytics`.
+4. **Route landing upgrades** — destination-guide cross-links, reverse-route links, matching empty-leg deal banner, WhatsApp fare CTA, FAQPage + BreadcrumbList JSON-LD on all 22 route pages.
+5. **Driver KYC onboarding** — six-document checklist (driving licence, RC book, permit, insurance, PUC, police verification): driver submits from the PWA, ops verifies/rejects in `/admin/driver-kyc` (audited), expiry warnings at 30 days, and a can-go-live gate (all verified + none expired).
+6. **Audit persistence** — AuditService now dual-writes to the `AuditLog` table when `DATABASE_URL` is configured (fire-and-forget; in-memory log kept as fallback). Resolves the last code TODO in the repo.

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { LayoutDashboard, CalendarCheck, Car, Route, IndianRupee, Shield, ArrowLeft, LogOut, Mountain, Sparkles, Radar, CloudSnow, TicketPercent, Star, LifeBuoy, Wallet, ScrollText, TrendingUp, BookOpen, BarChart3 } from 'lucide-react';
+import { LayoutDashboard, CalendarCheck, Car, Route, IndianRupee, Shield, ArrowLeft, LogOut, Mountain, Sparkles, Radar, CloudSnow, TicketPercent, Star, LifeBuoy, Wallet, ScrollText, TrendingUp, BookOpen, BarChart3, ShieldCheck } from 'lucide-react';
 import { getAdminSession, clearAdminSession, type AdminSession } from '@/lib/admin-auth';
 
 const nav = [
@@ -11,6 +11,7 @@ const nav = [
   { href: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
   { href: '/admin/bookings', label: 'Bookings', icon: CalendarCheck },
   { href: '/admin/drivers', label: 'Drivers & Vehicles', icon: Car },
+  { href: '/admin/driver-kyc', label: 'Driver KYC', icon: ShieldCheck },
   { href: '/admin/routes', label: 'Routes', icon: Route },
   { href: '/admin/fare-rules', label: 'Fare rules', icon: IndianRupee },
   { href: '/admin/dispatch', label: 'Dispatch AI', icon: Radar },

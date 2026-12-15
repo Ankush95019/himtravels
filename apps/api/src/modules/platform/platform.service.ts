@@ -1,6 +1,6 @@
 import { Injectable, BadRequestException, NotFoundException, Inject } from '@nestjs/common';
 import { randomUUID } from 'crypto';
-import { computeCancellationRefund, scoreDriversForDispatch, emptyLegPricing, seatSharingPerSeatPaise, tripOtpForBooking, canReviewBooking, compareRideOptions, matchReturnTrips } from './platform.engine';
+import { computeCancellationRefund, scoreDriversForDispatch, emptyLegPricing, seatSharingPerSeatPaise, tripOtpForBooking, canReviewBooking, compareRideOptions, matchReturnTrips, kycSummary, isKycDocType, type KycDocument, type KycDocType } from './platform.engine';
 import { NotificationsService } from '../notifications/notifications.service';
 
 /**
@@ -43,6 +43,43 @@ const SEED_EMPTY_LEGS = [
 
 interface TripState { bookingId: string; status: string; pings: any[]; sosEvents: any[]; startedAt?: string; endedAt?: boolean; shareToken: string; }
 
+function daysFromNow(n: number) {
+  return new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+}
+
+function seedDriverKyc(): [string, KycDocument[]][] {
+  const done = (docType: KycDocType, number: string, expInDays: number): KycDocument => ({
+    docType, status: 'VERIFIED', number, expiryDate: daysFromNow(expInDays),
+    submittedAt: new Date(Date.now() - 86400000 * 6).toISOString(),
+    reviewedAt: new Date(Date.now() - 86400000 * 5).toISOString(),
+  });
+  const pending = (docType: KycDocType, number: string, expInDays: number): KycDocument => ({
+    docType, status: 'PENDING', number, expiryDate: daysFromNow(expInDays),
+    submittedAt: new Date(Date.now() - 86400000).toISOString(),
+  });
+  return [
+    ['drv_001', [
+      done('DRIVING_LICENCE', 'HP-14-2018-0045123', 1400),
+      done('RC_BOOK', 'HP02A4521', 700),
+      done('PERMIT', 'HP-PMT-2024-1187', 700),
+      done('INSURANCE', 'POL-8841-2210', 18),
+      done('PUC', 'PUC-HP-55231', 160),
+      done('POLICE_VERIFICATION', 'PV-2025-0931', 700),
+    ]],
+    ['drv_002', [
+      done('DRIVING_LICENCE', 'HP-01-2019-7734102', 900),
+      done('RC_BOOK', 'HP01B7788', 700),
+      done('PERMIT', 'HP-PMT-2024-0934', 700),
+      pending('INSURANCE', 'POL-9917-1102', 300),
+      { docType: 'PUC', status: 'REJECTED', number: 'PUC-HP-61008', expiryDate: daysFromNow(40), note: 'Certificate photo unclear — please re-upload the original', submittedAt: new Date(Date.now() - 86400000 * 2).toISOString(), reviewedAt: new Date(Date.now() - 86400000).toISOString() },
+    ]],
+    ['drv_003', [
+      done('DRIVING_LICENCE', 'HP-63-2021-2210456', 1200),
+      pending('RC_BOOK', 'CH01C2234', 700),
+    ]],
+  ];
+}
+
 @Injectable()
 export class PlatformService {
   private alerts = [...SEED_ALERTS];
@@ -52,6 +89,7 @@ export class PlatformService {
     { id: 'rev_seed2', bookingId: 'demo2', driverId: 'drv_002', driverName: 'Suresh Kumar', rating: 5, comment: 'Innova was spotless, snow chains fitted before Jalori. Genuinely hill-ready.', createdAt: new Date().toISOString(), verifiedTrip: true },
   ];
   private tickets: any[] = [];
+  private kyc = new Map<string, KycDocument[]>(seedDriverKyc());
   private trips = new Map<string, TripState>();
   private wallet = new Map<string, number>();
   private claimedLegs = new Map<string, any>();
@@ -189,5 +227,43 @@ export class PlatformService {
       { driverId: 'drv_003', driverName: 'Vikram Rana', trips: 9, grossPaise: 455000, commissionPct: 12, payoutPaise: 400400, status: 'PENDING_VERIFICATION', nextPayout: 'Tuesday' },
     ];
     return { data: rows };
+  }
+
+  // ---- Driver KYC / onboarding documents ----
+  getDriverKyc(driverId: string) {
+    return { data: { driverId, ...kycSummary(this.kyc.get(driverId), new Date().toISOString()) } };
+  }
+
+  submitDriverKyc(driverId: string, body: any) {
+    if (!isKycDocType(body?.docType)) throw new BadRequestException('Invalid docType — expected one of the required KYC documents');
+    const list = this.kyc.get(driverId) ?? [];
+    const rec: KycDocument = {
+      docType: body.docType,
+      status: 'PENDING',
+      number: body.number || '',
+      expiryDate: body.expiryDate || undefined,
+      submittedAt: new Date().toISOString(),
+    };
+    const idx = list.findIndex((d) => d.docType === rec.docType);
+    if (idx >= 0) list[idx] = rec; else list.push(rec);
+    this.kyc.set(driverId, list);
+    return this.getDriverKyc(driverId);
+  }
+
+  reviewDriverKyc(driverId: string, docType: string, body: any) {
+    if (!isKycDocType(docType)) throw new BadRequestException('Invalid docType');
+    const status = body?.status === 'VERIFIED' || body?.status === 'REJECTED' ? body.status : null;
+    if (!status) throw new BadRequestException("status must be 'VERIFIED' or 'REJECTED'");
+    const doc = (this.kyc.get(driverId) ?? []).find((d) => d.docType === docType);
+    if (!doc) throw new NotFoundException('Document not submitted yet — driver must submit it first');
+    doc.status = status;
+    doc.note = body?.note || '';
+    doc.reviewedAt = new Date().toISOString();
+    return this.getDriverKyc(driverId);
+  }
+
+  listDriverKyc() {
+    const now = new Date().toISOString();
+    return { data: [...this.kyc.keys()].map((driverId) => ({ driverId, ...kycSummary(this.kyc.get(driverId), now) })) };
   }
 }

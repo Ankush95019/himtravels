@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeCancellationRefund, scoreDriversForDispatch, emptyLegPricing, seatSharingPerSeatPaise, tripOtpForBooking, canReviewBooking, compareRideOptions, matchReturnTrips } from './platform.engine';
+import { computeCancellationRefund, scoreDriversForDispatch, emptyLegPricing, seatSharingPerSeatPaise, tripOtpForBooking, canReviewBooking, compareRideOptions, matchReturnTrips, kycSummary, isKycDocType, KYC_REQUIRED_DOCS } from './platform.engine';
 
 const now = '2026-12-20T00:00:00.000Z';
 const at = (h: number) => new Date(Date.parse(now) + h * 3600_000).toISOString();
@@ -78,5 +78,53 @@ describe('matchReturnTrips', () => {
   it('claimed legs are excluded', () => {
     const m = matchReturnTrips(legs, { currentCity: 'Manali', claimedIds: ['el1'] });
     expect(m.some((x) => x.leg.id === 'el1')).toBe(false);
+  });
+});
+
+describe('driver KYC summary', () => {
+  const now = '2026-12-15T00:00:00.000Z';
+  const verifiedAll = (expiry = '2027-06-01') => KYC_REQUIRED_DOCS.map((docType) => ({ docType, status: 'VERIFIED' as const, expiryDate: expiry }));
+
+  it('empty docs → all missing, cannot go live', () => {
+    const s = kycSummary(undefined, now);
+    expect(s.missingCount).toBe(6);
+    expect(s.completionPct).toBe(0);
+    expect(s.canGoLive).toBe(false);
+    expect(s.checklist.every((c) => c.displayStatus === 'NOT_SUBMITTED')).toBe(true);
+  });
+  it('all verified with future expiry → can go live at 100%', () => {
+    const s = kycSummary(verifiedAll(), now);
+    expect(s.verifiedCount).toBe(6);
+    expect(s.completionPct).toBe(100);
+    expect(s.canGoLive).toBe(true);
+    expect(s.expiringSoon).toEqual([]);
+  });
+  it('an expired verified doc blocks go-live and is listed', () => {
+    const docs = verifiedAll().map((d, i) => (i === 0 ? { ...d, expiryDate: '2026-01-01' } : d));
+    const s = kycSummary(docs, now);
+    expect(s.canGoLive).toBe(false);
+    expect(s.expiredDocs).toEqual(['DRIVING_LICENCE']);
+  });
+  it('verified doc expiring within 30 days is flagged, still go-live', () => {
+    const docs = verifiedAll().map((d, i) => (i === 3 ? { ...d, expiryDate: '2026-12-25' } : d));
+    const s = kycSummary(docs, now);
+    expect(s.canGoLive).toBe(true);
+    expect(s.expiringSoon).toEqual(['INSURANCE']);
+  });
+  it('counts pending and rejected docs, keeps reviewer note', () => {
+    const s = kycSummary([
+      { docType: 'DRIVING_LICENCE', status: 'VERIFIED', expiryDate: '2027-01-01' },
+      { docType: 'RC_BOOK', status: 'PENDING' },
+      { docType: 'PUC', status: 'REJECTED', note: 'Photo unclear' },
+    ], now);
+    expect(s.pendingCount).toBe(1);
+    expect(s.rejectedCount).toBe(1);
+    expect(s.missingCount).toBe(3);
+    expect(s.checklist.find((c) => c.docType === 'PUC')?.note).toBe('Photo unclear');
+  });
+  it('isKycDocType guards unknown values', () => {
+    expect(isKycDocType('RC_BOOK')).toBe(true);
+    expect(isKycDocType('PASSPORT')).toBe(false);
+    expect(isKycDocType(undefined)).toBe(false);
   });
 });

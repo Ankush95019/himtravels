@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Car, ClipboardCheck, IndianRupee, Siren, Clock3, MapPin, LogIn, Navigation } from 'lucide-react';
+import { Car, ClipboardCheck, IndianRupee, Siren, Clock3, MapPin, LogIn, Navigation, ShieldCheck } from 'lucide-react';
 import { api, isApiEnabled } from '@/lib/api';
 import { formatPaise } from '@/lib/utils';
 import { EMPTY_LEGS_SEED } from '@/lib/platform-data';
@@ -37,6 +37,26 @@ export default function DriverPwaPage() {
       setSuggestions((x) => x.filter((y) => y.id !== leg.id));
     } catch (e: any) { setMsg(e?.message || 'Claim failed — this trip may already be taken.'); void loadReturnTrips(); }
   };
+
+  const KYC_LABELS: Record<string, string> = { DRIVING_LICENCE: 'Driving licence', RC_BOOK: 'Vehicle RC book', PERMIT: 'Commercial permit', INSURANCE: 'Vehicle insurance', PUC: 'PUC certificate', POLICE_VERIFICATION: 'Police verification' };
+  const [driverOptions, setDriverOptions] = useState<any[]>([{ id: 'drv_001', name: 'Ramesh Thakur' }, { id: 'drv_002', name: 'Suresh Kumar' }, { id: 'drv_003', name: 'Vikram Rana' }]);
+  const [kycDriverId, setKycDriverId] = useState('drv_001');
+  const [kyc, setKyc] = useState<any>(null);
+  const [kycDoc, setKycDoc] = useState('DRIVING_LICENCE');
+  const [kycNum, setKycNum] = useState('');
+  const [kycExp, setKycExp] = useState('');
+  const loadKyc = async (id: string) => { try { const r: any = await api.getDriverKyc(id); setKyc(r?.data || null); } catch { setKyc(null); } };
+  useEffect(() => { void loadKyc(kycDriverId); }, [kycDriverId]);
+  useEffect(() => { if (isApiEnabled()) api.listDrivers().then((r: any) => { const d = r?.data || []; if (Array.isArray(d) && d.length) setDriverOptions(d.map((x: any) => ({ id: x.id, name: x.name }))); }).catch(() => {}); }, []);
+  const submitKyc = async () => {
+    try {
+      const r: any = await api.submitDriverKyc(kycDriverId, { docType: kycDoc, number: kycNum.trim(), expiryDate: kycExp || undefined });
+      setKyc(r?.data || null);
+      setMsg(`Document submitted — ${KYC_LABELS[kycDoc]} is now PENDING review by our Verification Officer.`);
+      setKycNum(''); setKycExp('');
+    } catch (e: any) { setMsg(e?.message || 'Could not submit document.'); }
+  };
+  const kycPill = (st: string) => st === 'VERIFIED' ? 'bg-brand-700 text-white' : st === 'REJECTED' ? 'bg-red-600 text-white' : st === 'PENDING' ? 'bg-amber-100 text-amber-800' : 'bg-sand-100 text-[#7A8783]';
 
   useEffect(() => { if (isApiEnabled()) api.listDrivers().then(() => {}).catch(() => {}); }, []);
 
@@ -118,6 +138,46 @@ export default function DriverPwaPage() {
           ))}
         </div>
         {suggestions.length === 0 ? <p className="mt-3 text-sm text-[#7A8783]">No return trips from {currentCity} right now. Try a nearby city — new empty legs appear daily.</p> : null}
+      </div>
+
+      <div className="card mt-6 p-5">
+        <p className="flex items-center gap-2 font-display text-xl"><ShieldCheck className="h-5 w-5 text-brand-600" /> My documents (KYC)</p>
+        <p className="mt-1 text-sm text-[#5A6A66]">Share document details — our Verification Officer checks each one. All six verified (and none expired) clears you for GiriCab trips.</p>
+        <div className="mt-3">
+          <label className="text-sm font-medium text-[#5A6A66]">Driver
+            <select value={kycDriverId} onChange={(e) => setKycDriverId(e.target.value)} className="input-field mt-1 max-w-xs">{driverOptions.map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+        </div>
+        {kyc ? (
+          <>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <div className="h-2.5 w-48 overflow-hidden rounded-full bg-sand-100"><div className="h-full rounded-full bg-brand-600 transition-all" style={{ width: `${kyc.completionPct}%` }} /></div>
+              <span className="text-sm font-semibold">{kyc.completionPct}% verified</span>
+              <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${kyc.canGoLive ? 'bg-brand-700 text-white' : 'bg-sand-100 text-[#5A6A66]'}`}>{kyc.canGoLive ? 'Cleared to go live' : 'Not yet cleared'}</span>
+              {(kyc.expiringSoon || []).length ? <span className="text-xs font-semibold text-amber-700">Renew soon: {(kyc.expiringSoon as string[]).map((d) => KYC_LABELS[d] || d).join(', ')}</span> : null}
+              {(kyc.expiredDocs || []).length ? <span className="text-xs font-semibold text-red-600">Expired: {(kyc.expiredDocs as string[]).map((d) => KYC_LABELS[d] || d).join(', ')}</span> : null}
+            </div>
+            <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+              {(kyc.checklist || []).map((c: any) => (
+                <div key={c.docType} className="flex items-center justify-between gap-3 rounded-xl bg-sand-50 px-3.5 py-2.5 text-sm">
+                  <div>
+                    <p className="font-medium text-[#3E4F49]">{KYC_LABELS[c.docType] || c.docType}</p>
+                    <p className="text-xs text-[#7A8783]">{c.number ? `${c.number}${c.expiryDate ? ` • exp ${c.expiryDate}` : ''}` : 'Not submitted yet'}{c.note ? ` • ${c.note}` : ''}</p>
+                  </div>
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${kycPill(c.displayStatus)}`}>{String(c.displayStatus).replaceAll('_', ' ')}</span>
+                </div>
+              ))}
+            </div>
+            <div className="mt-4 grid gap-3 rounded-xl border border-[#ECEAE5] p-3.5 sm:grid-cols-4">
+              <label className="text-sm font-medium text-[#5A6A66]">Document
+                <select value={kycDoc} onChange={(e) => setKycDoc(e.target.value)} className="input-field mt-1">{Object.keys(KYC_LABELS).map((d) => <option key={d} value={d}>{KYC_LABELS[d]}</option>)}</select></label>
+              <label className="text-sm font-medium text-[#5A6A66]">Number
+                <input value={kycNum} onChange={(e) => setKycNum(e.target.value)} placeholder="e.g. HP01B7788" className="input-field mt-1" /></label>
+              <label className="text-sm font-medium text-[#5A6A66]">Expiry date
+                <input type="date" value={kycExp} onChange={(e) => setKycExp(e.target.value)} className="input-field mt-1" /></label>
+              <button onClick={() => void submitKyc()} disabled={!kycNum.trim()} className="btn-primary self-end disabled:opacity-50">Submit document</button>
+            </div>
+          </>
+        ) : <p className="mt-3 text-sm text-[#7A8783]">Could not load KYC status — check connection and reopen.</p>}
       </div>
 
       <div className="card mt-6 p-5">

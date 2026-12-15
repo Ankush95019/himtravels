@@ -151,3 +151,96 @@ export function matchReturnTrips(
   }
   return out.sort((a, b) => b.score - a.score || String(a.leg.date || '').localeCompare(String(b.leg.date || '')) || String(a.leg.departTime || '').localeCompare(String(b.leg.departTime || '')));
 }
+
+// ---------------------------------------------------------------------------
+// Driver KYC / onboarding documents
+// ---------------------------------------------------------------------------
+
+export const KYC_REQUIRED_DOCS = [
+  'DRIVING_LICENCE',
+  'RC_BOOK',
+  'PERMIT',
+  'INSURANCE',
+  'PUC',
+  'POLICE_VERIFICATION',
+] as const;
+export type KycDocType = (typeof KYC_REQUIRED_DOCS)[number];
+export type KycDocStatus = 'PENDING' | 'VERIFIED' | 'REJECTED';
+
+export interface KycDocument {
+  docType: KycDocType;
+  status: KycDocStatus;
+  number?: string;
+  expiryDate?: string;
+  note?: string;
+  submittedAt?: string;
+  reviewedAt?: string;
+}
+
+export interface KycChecklistEntry {
+  docType: KycDocType;
+  displayStatus: KycDocStatus | 'NOT_SUBMITTED';
+  number?: string;
+  expiryDate?: string;
+  note?: string;
+  submittedAt?: string;
+  reviewedAt?: string;
+}
+
+const KYC_LABELS: Record<KycDocType, string> = {
+  DRIVING_LICENCE: 'Driving licence',
+  RC_BOOK: 'Vehicle RC book',
+  PERMIT: 'Commercial permit',
+  INSURANCE: 'Vehicle insurance',
+  PUC: 'PUC certificate',
+  POLICE_VERIFICATION: 'Police verification',
+};
+export const kycDocLabel = (docType: KycDocType) => KYC_LABELS[docType];
+
+export function isKycDocType(v: any): v is KycDocType {
+  return typeof v === 'string' && (KYC_REQUIRED_DOCS as readonly string[]).includes(v);
+}
+
+/**
+ * Full KYC checklist for a driver: every required document is either
+ * NOT_SUBMITTED or carrying its review status. Go-live gate: all six
+ * VERIFIED and none expired. Verified docs expiring within 30 days are
+ * flagged as warnings (renewal reminders) without blocking go-live.
+ */
+export function kycSummary(docs: KycDocument[] | undefined, nowIso: string) {
+  const now = Date.parse(nowIso);
+  const byType = new Map<string, KycDocument>();
+  for (const d of docs ?? []) if (d?.docType) byType.set(d.docType, d);
+
+  const checklist: KycChecklistEntry[] = KYC_REQUIRED_DOCS.map((docType) => {
+    const d = byType.get(docType);
+    if (!d) return { docType, displayStatus: 'NOT_SUBMITTED' as const };
+    return {
+      docType,
+      displayStatus: d.status,
+      number: d.number,
+      expiryDate: d.expiryDate,
+      note: d.note,
+      submittedAt: d.submittedAt,
+      reviewedAt: d.reviewedAt,
+    };
+  });
+
+  const count = (st: KycChecklistEntry['displayStatus']) => checklist.filter((c) => c.displayStatus === st).length;
+  const isExpired = (c: KycChecklistEntry) => !!c.expiryDate && Date.parse(c.expiryDate) < now;
+  const verifiedCount = count('VERIFIED');
+
+  return {
+    checklist,
+    verifiedCount,
+    pendingCount: count('PENDING'),
+    rejectedCount: count('REJECTED'),
+    missingCount: count('NOT_SUBMITTED'),
+    completionPct: Math.round((verifiedCount / KYC_REQUIRED_DOCS.length) * 100),
+    expiredDocs: checklist.filter(isExpired).map((c) => c.docType),
+    expiringSoon: checklist
+      .filter((c) => c.displayStatus === 'VERIFIED' && !!c.expiryDate && !isExpired(c) && Date.parse(c.expiryDate as string) - now <= 30 * 86400000)
+      .map((c) => c.docType),
+    canGoLive: verifiedCount === KYC_REQUIRED_DOCS.length && !checklist.some(isExpired),
+  };
+}
