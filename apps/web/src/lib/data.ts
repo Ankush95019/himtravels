@@ -117,6 +117,27 @@ export const LOCATIONS: Location[] = [
   { id: 'pgimer', name: 'PGIMER, Chandigarh', city: 'Chandigarh', state: 'Chandigarh', type: 'LANDMARK', lat: 30.7650, lng: 76.7760, popular: true },
 ];
 
+/**
+ * Runtime station registry. The static LOCATIONS above stay as the
+ * offline/SSR fallback; when the API is reachable the admin-managed
+ * stations list replaces it (same ids). See Admin → Stations.
+ */
+let runtimeLocationsCache: Location[] | undefined;
+
+export function setRuntimeLocations(list: Location[]): void {
+  if (Array.isArray(list) && list.length > 0) runtimeLocationsCache = list;
+}
+
+export function getLocations(): Location[] {
+  return runtimeLocationsCache && runtimeLocationsCache.length > 0 ? runtimeLocationsCache : LOCATIONS;
+}
+
+export function getLocationByIdRuntime(id: string): Location | undefined {
+  const fromRuntime = runtimeLocationsCache?.find((l) => l.id === id);
+  if (fromRuntime) return fromRuntime;
+  return LOCATIONS.find((l) => l.id === id);
+}
+
 export const VEHICLE_CATEGORIES: VehicleCategory[] = [
   {
     slug: 'HATCHBACK',
@@ -252,7 +273,7 @@ export const ADD_ONS: AddOn[] = [
 ];
 
 export function getLocationById(id: string): Location | undefined {
-  return LOCATIONS.find((l) => l.id === id);
+  return getLocationByIdRuntime(id);
 }
 
 export function getRouteById(id: string): Route | undefined {

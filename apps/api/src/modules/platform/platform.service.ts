@@ -165,6 +165,19 @@ export class PlatformService {
     const rec = { code: String(body.code).toUpperCase(), type: body.type || 'PERCENT', value: Number(body.value || 0), maxDiscountPaise: body.maxDiscountPaise ?? 20000, minBookingTotalPaise: body.minBookingTotalPaise ?? 0, active: body.active !== false, description: body.description || '' };
     this.coupons[rec.code] = rec; return { data: rec };
   }
+  deleteCoupon(codeRaw: string) {
+    const code = (codeRaw || '').trim().toUpperCase();
+    const rec = this.coupons[code];
+    if (!rec) throw new NotFoundException('Coupon not found');
+    delete this.coupons[code];
+    return { data: { ...rec, deleted: true } };
+  }
+  deleteRoadAlert(id: string) {
+    const i = this.alerts.findIndex((a) => a.id === id);
+    if (i < 0) throw new NotFoundException('Road alert not found');
+    const [rec] = this.alerts.splice(i, 1);
+    return { data: { ...rec, deleted: true } };
+  }
 
   // Trips: live state, OTPs, pings, SOS, share
   private tripOrCreate(bookingId: string): TripState {

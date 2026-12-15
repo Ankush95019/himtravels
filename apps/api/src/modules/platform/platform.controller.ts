@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, Req, Inject } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, Req, Inject, Delete } from '@nestjs/common';
 import { PlatformService } from './platform.service';
 import { Public, Roles } from '../../common/auth';
 import { AuditService } from '../../common/audit';
@@ -13,6 +13,7 @@ export class PlatformController {
 
   // Road & weather board
   @Public() @Get('road-alerts') roadAlerts() { return this.svc.listRoadAlerts(); }
+  @Roles('ADMIN', 'OPS') @Delete('road-alerts/:id') async deleteAlert(@Param('id') id: string, @Req() r: any) { const out = this.svc.deleteRoadAlert(id); this.audit.record({ actorId: r.user?.sub, actorPhone: r.user?.phone, actorRole: r.user?.role, action: 'ROAD_ALERT_DELETE', resourceType: 'road_alert', resourceId: id }); return out; }
   @Roles('ADMIN', 'OPS') @Post('road-alerts') async createAlert(@Body() b: any, @Req() r: any) { const out = this.svc.createRoadAlert(b); this.audit.record({ actorId: r.user?.sub, actorPhone: r.user?.phone, actorRole: r.user?.role, action: 'ROAD_ALERT_CREATE', resourceType: 'road_alert', resourceId: (out.data as any).id }); return out; }
 
   // Seat sharing + empty legs
@@ -27,6 +28,7 @@ export class PlatformController {
   @Public() @Get('platform/compare') compare(@Query('distanceMeters') d: string, @Query('durationSeconds') du: string, @Query('cabPaise') c: string, @Query('passengers') p?: string) { return this.svc.compare(Number(d || 115000), Number(du || 14400), Number(c || 350000), p ? Number(p) : 2); }
   @Public() @Post('platform/coupons/validate') validateCoupon(@Body() b: any) { return this.svc.validateCoupon(b?.code, Number(b?.totalPaise || 0)); }
   @Public() @Get('coupons') coupons() { return this.svc.listCoupons(); }
+  @Roles('ADMIN') @Delete('coupons/:code') async deleteCoupon(@Param('code') code: string, @Req() r: any) { const out = this.svc.deleteCoupon(code); this.audit.record({ actorId: r.user?.sub, actorPhone: r.user?.phone, actorRole: r.user?.role, action: 'COUPON_DELETE', resourceType: 'coupon', resourceId: code }); return out; }
   @Roles('ADMIN') @Post('coupons') async createCoupon(@Body() b: any, @Req() r: any) { const out = this.svc.createCoupon(b); this.audit.record({ actorId: r.user?.sub, actorPhone: r.user?.phone, actorRole: r.user?.role, action: 'COUPON_CREATE', resourceType: 'coupon', resourceId: b.code }); return out; }
 
   // Dispatch intelligence

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query, Req, Inject } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, Req, Inject, Delete } from '@nestjs/common';
 import { GrowthService } from './growth.service';
 import { Public, Roles } from '../../common/auth';
 import { AuditService } from '../../common/audit';
@@ -14,6 +14,7 @@ export class GrowthController {
   // CMS destination guides (Phase 4)
   @Public() @Get('cms/guides') guides() { return this.svc.listGuides(); }
   @Public() @Get('cms/guides/:slug') guide(@Param('slug') slug: string) { return this.svc.getGuide(slug); }
+  @Roles('ADMIN') @Delete('cms/guides/:slug') async deleteGuide(@Param('slug') slug: string, @Req() r: any) { const out = this.svc.deleteGuide(slug); this.audit.record({ actorId: r.user?.sub, actorPhone: r.user?.phone, actorRole: r.user?.role, action: 'CMS_GUIDE_DELETE', resourceType: 'cms_guide', resourceId: slug }); return out; }
   @Roles('ADMIN') @Post('cms/guides') async upsertGuide(@Body() b: any, @Req() r: any) { const out = this.svc.createGuide(b); this.audit.record({ actorId: r.user?.sub, actorPhone: r.user?.phone, actorRole: r.user?.role, action: 'CMS_GUIDE_UPSERT', resourceType: 'cms_guide', resourceId: b.slug }); return out; }
 
   // WhatsApp bot (BSP webhook + Meta verification handshake)

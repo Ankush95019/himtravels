@@ -7,6 +7,7 @@ import { EMPTY_LEGS_SEED } from '@/lib/platform-data';
 import { getLocationById } from '@/lib/data';
 import { formatPaise } from '@/lib/utils';
 import { useAppStore } from '@/lib/store';
+import { TiltCard } from '@/components/ui/TiltCard';
 
 export default function EmptyLegDealsPage() {
   const [deals, setDeals] = useState<any[]>(EMPTY_LEGS_SEED as any);
@@ -20,7 +21,8 @@ export default function EmptyLegDealsPage() {
       <p className="mt-3 max-w-2xl text-[#5A6A66]">Cars that are already returning to Chandigarh (or heading up to a hill town) after a drop. Same hill-certified drivers, same All-Inclusive Price Lock — just a genuine one-way fare without paying for an empty return. Prices lock at booking; nothing extra is charged later.</p>
       <div className="mt-8 grid gap-4 md:grid-cols-2">
         {deals.map((d: any) => (
-          <article key={d.id} className="card p-5">
+          <TiltCard key={d.id} maxTilt={5}>
+          <article className="card card-3d shine-sweep h-full p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="font-display text-xl font-semibold">{d.fromCity} → {d.toCity}</p>
@@ -38,6 +40,7 @@ export default function EmptyLegDealsPage() {
               <Link href="/search" className="flex items-center gap-2">Book this return leg <ArrowRight className="h-4 w-4" /></Link>
             </button>
           </article>
+          </TiltCard>
         ))}
       </div>
       <p className="mt-6 flex items-center gap-2 text-sm text-[#5A6A66]"><ShieldCheck className="h-4 w-4 text-brand-600" /> Cancellation &amp; Price-Lock terms apply exactly as on a normal booking. Limited seats per car.</p>

@@ -5,7 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
 import { ArrowLeftRight, Calendar, Clock, MapPin, Users, Briefcase, Search, Plane, Navigation, AlertCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { LOCATIONS } from '@/lib/data';
+import { getLocations, setRuntimeLocations, type Location } from '@/lib/data';
 import { useAppStore, type SearchState } from '@/lib/store';
 import { api } from '@/lib/api';
 import { Select } from '@/components/ui/Select';
@@ -31,6 +31,7 @@ export function SearchWidget({ compact, className, onSearch }: Props) {
   const [swapCount, setSwapCount] = useState(0);
   const reduce = useReducedMotion();
   const [bookingsOpen, setBookingsOpen] = useState(true);
+  const [locations, setLocations] = useState<Location[]>(() => getLocations());
 
   // Admin site control: respect "bookings paused" (fail-open to true).
   useEffect(() => {
@@ -44,12 +45,26 @@ export function SearchWidget({ compact, className, onSearch }: Props) {
     return () => { alive = false; };
   }, []);
 
+  // Admin-managed stations (Admin -> Stations). Fail-open: keep the
+  // built-in list when the API is unreachable or returns nothing.
+  useEffect(() => {
+    let alive = true;
+    api.locations().then((r: any) => {
+      if (!alive || !Array.isArray(r?.data) || r.data.length === 0) return;
+      setRuntimeLocations(r.data as Location[]);
+      setLocations(r.data as Location[]);
+    }).catch(() => { /* fail-open */ });
+    return () => { alive = false; };
+  }, []);
+
   const locationOptions = (hpFirst: boolean) => {
-    const tricity = LOCATIONS.filter((l) => ['Chandigarh', 'Punjab', 'Haryana'].includes(l.state))
+    const tricity = locations.filter((l) => ['Chandigarh', 'Punjab', 'Haryana'].includes(l.state))
       .map((l) => ({ value: l.id, label: l.name, group: 'Chandigarh & Tricity' }));
-    const hp = LOCATIONS.filter((l) => l.state === 'Himachal Pradesh')
+    const hp = locations.filter((l) => l.state === 'Himachal Pradesh')
       .map((l) => ({ value: l.id, label: l.name, group: 'Himachal Pradesh' }));
-    return hpFirst ? [...hp, ...tricity] : [...tricity, ...hp];
+    const other = locations.filter((l) => !['Chandigarh', 'Punjab', 'Haryana', 'Himachal Pradesh'].includes(l.state))
+      .map((l) => ({ value: l.id, label: l.name, group: l.state || 'Other' }));
+    return hpFirst ? [...hp, ...tricity, ...other] : [...tricity, ...hp, ...other];
   };
 
   const setField = <K extends keyof SearchState>(key: K, value: SearchState[K]) => {
