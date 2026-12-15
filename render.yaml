@@ -18,7 +18,7 @@ services:
         value: production
       - key: JWT_ACCESS_SECRET
         generateValue: true
-      # Supabase Postgres pooler URL (with ?pgbouncer=true). Leave unset to run in-memory demo mode.
+      # Supabase Postgres pooler URL (with ?pgbouncer=true); required for durable production accounts.
       - key: DATABASE_URL
         sync: false
       - key: ADMIN_PHONES

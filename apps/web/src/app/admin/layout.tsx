@@ -64,9 +64,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   useEffect(() => {
     const s = getAdminSession();
-    setSession(s);
+    const authorized = !!s && ['ADMIN', 'OPS'].includes(s.user?.role);
+    setSession(authorized ? s : null);
     setReady(true);
-    if (!s && pathname !== '/admin/login') {
+    if ((!authorized || !s) && pathname !== '/admin/login') {
+      if (s) clearAdminSession();
       router.replace('/admin/login');
     }
   }, [pathname, router]);

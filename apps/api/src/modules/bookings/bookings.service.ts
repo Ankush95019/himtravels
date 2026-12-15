@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Inject } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Inject, ServiceUnavailableException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { PricingService, type QuoteRequestDto } from '../pricing/pricing.service';
 import { PaymentsService } from '../payments/payments.service';
@@ -83,6 +83,136 @@ export class BookingsService {
 
   private get db() {
     return this.prisma.enabled ? this.prisma.client : null;
+  }
+
+  private async requireVerifiedDriver(userId: string) {
+    if (!this.db) throw new ServiceUnavailableException('Driver marketplace requires the connected database.');
+    const driver = await this.db.driver.findUnique({ where: { userId }, include: { user: true, vehicles: true } });
+    if (!driver || !driver.isActive || !driver.isVerified || !driver.user?.isActive) {
+      throw new ForbiddenException('An active, verified driver profile is required.');
+    }
+    return driver;
+  }
+
+  private normalizeRideOffer(input: any) {
+    const fromCity = String(input?.fromCity || '').trim();
+    const toCity = String(input?.toCity || '').trim();
+    const vehicleCategory = String(input?.vehicleCategory || '').trim();
+    const departureAt = new Date(input?.departureAt);
+    const seatsTotal = Number(input?.seatsTotal);
+    const pricePerSeatPaise = Number(input?.pricePerSeatPaise);
+    if (fromCity.length < 2 || fromCity.length > 80 || toCity.length < 2 || toCity.length > 80 || fromCity.toLowerCase() === toCity.toLowerCase()) throw new BadRequestException('Enter distinct pickup and destination cities.');
+    if (!Number.isFinite(departureAt.getTime()) || departureAt.getTime() <= Date.now()) throw new BadRequestException('Departure must be a future date and time.');
+    if (vehicleCategory.length < 2 || vehicleCategory.length > 50) throw new BadRequestException('Vehicle category is required.');
+    if (!Number.isInteger(seatsTotal) || seatsTotal < 1 || seatsTotal > 8) throw new BadRequestException('Seats must be between 1 and 8.');
+    if (!Number.isSafeInteger(pricePerSeatPaise) || pricePerSeatPaise < 100) throw new BadRequestException('Seat price must be at least ₹1.');
+    return { fromCity, toCity, departureAt, vehicleCategory, seatsTotal, seatsAvailable: seatsTotal, pricePerSeatPaise };
+  }
+
+  async listMarketplaceRides() {
+    if (!this.db) return { data: [] };
+    const data = await this.db.driverRideOffer.findMany({
+      where: { isPublished: true, departureAt: { gt: new Date() }, seatsAvailable: { gt: 0 }, driver: { isActive: true, isVerified: true, user: { isActive: true } } },
+      orderBy: { departureAt: 'asc' },
+      select: { id: true, fromCity: true, toCity: true, departureAt: true, vehicleCategory: true, seatsAvailable: true, pricePerSeatPaise: true, driver: { select: { firstName: true, ratingAvg: true } } },
+    });
+    return { data };
+  }
+
+  async listDriverRideOffers(userId: string) {
+    const driver = await this.requireVerifiedDriver(userId);
+    return { data: await this.db.driverRideOffer.findMany({ where: { driverId: driver.id }, orderBy: { departureAt: 'asc' }, include: { _count: { select: { bookings: { where: { status: 'CONFIRMED' } } } } } }) };
+  }
+
+  async createDriverRideOffer(userId: string, input: any) {
+    const driver = await this.requireVerifiedDriver(userId);
+    const data = this.normalizeRideOffer(input);
+    return { data: await this.db.driverRideOffer.create({ data: { ...data, driverId: driver.id } }) };
+  }
+
+  async updateDriverRideOffer(userId: string, offerId: string, input: any) {
+    const driver = await this.requireVerifiedDriver(userId);
+    const offer = await this.db.driverRideOffer.findFirst({ where: { id: offerId, driverId: driver.id } });
+    if (!offer) throw new NotFoundException('Ride listing not found.');
+    if (!offer.isPublished) throw new ConflictException('Withdrawn ride listings cannot be edited. Publish a new ride instead.');
+    const data = this.normalizeRideOffer({ ...offer, ...input });
+    if (data.seatsTotal < offer.seatsTotal - offer.seatsAvailable) throw new BadRequestException('Seat capacity cannot be lower than seats already reserved.');
+    data.seatsAvailable = data.seatsTotal;
+    const updated = await this.db.driverRideOffer.updateMany({ where: { id: offerId, driverId: driver.id, isPublished: true, bookings: { none: { status: 'CONFIRMED' } } }, data });
+    if (!updated.count) {
+      const activeBookings = await this.db.driverRideBooking.count({ where: { offerId, status: 'CONFIRMED' } });
+      if (activeBookings) throw new ConflictException('This ride has confirmed customer bookings. Changes are locked to protect those customers; contact support if a change is unavoidable.');
+      throw new ConflictException('This listing changed or was withdrawn. Refresh your ride list before editing.');
+    }
+    return { data: await this.db.driverRideOffer.findUnique({ where: { id: offerId } }) };
+  }
+
+  async withdrawDriverRideOffer(userId: string, offerId: string) {
+    const driver = await this.requireVerifiedDriver(userId);
+    const offer = await this.db.driverRideOffer.findFirst({ where: { id: offerId, driverId: driver.id } });
+    if (!offer) throw new NotFoundException('Ride listing not found.');
+    if (!offer.isPublished) return { data: offer, alreadyWithdrawn: true };
+    const withdrawn = await this.db.driverRideOffer.updateMany({ where: { id: offerId, driverId: driver.id, isPublished: true, bookings: { none: { status: 'CONFIRMED' } } }, data: { isPublished: false } });
+    if (!withdrawn.count) {
+      const activeBookings = await this.db.driverRideBooking.count({ where: { offerId, status: 'CONFIRMED' } });
+      if (activeBookings) throw new ConflictException(`Cannot withdraw: ${activeBookings} confirmed customer booking(s) remain. Their booking is not cancelled; contact support for safe rebooking.`);
+      throw new ConflictException('This listing changed while you were withdrawing it. Refresh your ride list.');
+    }
+    return { data: await this.db.driverRideOffer.findUnique({ where: { id: offerId } }), consequence: 'Listing removed from customer search. No customer bookings were affected.' };
+  }
+
+  async bookMarketplaceRide(customerId: string, offerId: string, seatsInput: number) {
+    if (!this.db) throw new ServiceUnavailableException('Ride booking is temporarily unavailable.');
+    const seats = Number(seatsInput);
+    if (!Number.isInteger(seats) || seats < 1 || seats > 8) throw new BadRequestException('Choose between 1 and 8 seats.');
+    try {
+      return await this.db.$transaction(async (tx: any) => {
+        const offer = await tx.driverRideOffer.findFirst({ where: { id: offerId, isPublished: true, departureAt: { gt: new Date() } } });
+        if (!offer || offer.seatsAvailable < seats) throw new ConflictException('This ride is no longer available for that number of seats.');
+        const reserved = await tx.driverRideOffer.updateMany({ where: { id: offerId, isPublished: true, seatsAvailable: { gte: seats }, departureAt: { gt: new Date() } }, data: { seatsAvailable: { decrement: seats } } });
+        if (!reserved.count) throw new ConflictException('Seats just sold out. Refresh the ride list and try another option.');
+        const booking = await tx.driverRideBooking.create({ data: { offerId, customerId, seats }, include: { offer: { select: { fromCity: true, toCity: true, departureAt: true, pricePerSeatPaise: true } } } });
+        return { data: booking };
+      });
+    } catch (error: any) {
+      if (error?.code === 'P2002') throw new ConflictException('You already have a booking for this ride.');
+      throw error;
+    }
+  }
+
+  async listCustomerRideBookings(customerId: string) {
+    if (!this.db) throw new ServiceUnavailableException('Ride bookings are temporarily unavailable.');
+    return { data: await this.db.driverRideBooking.findMany({ where: { customerId }, orderBy: { createdAt: 'desc' }, include: { offer: { select: { fromCity: true, toCity: true, departureAt: true, vehicleCategory: true, pricePerSeatPaise: true, driver: { select: { firstName: true } } } } } }) };
+  }
+
+  async cancelCustomerRideBooking(customerId: string, bookingId: string) {
+    if (!this.db) throw new ServiceUnavailableException('Ride bookings are temporarily unavailable.');
+    return this.db.$transaction(async (tx: any) => {
+      const booking = await tx.driverRideBooking.findFirst({ where: { id: bookingId, customerId, status: 'CONFIRMED' }, include: { offer: true } });
+      if (!booking) throw new NotFoundException('Active ride booking not found.');
+      if (booking.offer.departureAt.getTime() - Date.now() <= 24 * 60 * 60 * 1000) throw new ConflictException('Online cancellation closes 24 hours before departure. Contact support; your booking remains active until support confirms a change.');
+      const cancelled = await tx.driverRideBooking.updateMany({ where: { id: bookingId, customerId, status: 'CONFIRMED' }, data: { status: 'CANCELLED', cancelledAt: new Date() } });
+      if (!cancelled.count) throw new ConflictException('This ride booking has already changed.');
+      await tx.driverRideOffer.update({ where: { id: booking.offerId }, data: { seatsAvailable: { increment: booking.seats } } });
+      return { ok: true, consequence: 'Booking cancelled; seats returned to the published ride.' };
+    });
+  }
+
+  async listDriverBookings(userId: string) {
+    const driver = await this.requireVerifiedDriver(userId);
+    const bookings = await this.db.booking.findMany({
+      where: { assignedDriverId: driver.id, status: { in: ['DRIVER_ASSIGNED', 'DRIVER_EN_ROUTE', 'DRIVER_ARRIVED', 'IN_TRIP'] } },
+      orderBy: { pickupAt: 'asc' },
+      select: { id: true, bookingNumber: true, status: true, pickupAddress: true, dropAddress: true, pickupAt: true, vehicleCategorySlug: true, guestName: true, guestPhone: true, guestEmail: true, totalPaise: true, fareSnapshot: true, stateHistory: { select: { action: true }, orderBy: { createdAt: 'desc' } } },
+    });
+    return { data: bookings.map(({ stateHistory, ...booking }: any) => ({ ...booking, driverAccepted: stateHistory.some((entry: any) => entry.action === 'DRIVER_ACCEPTED') })) };
+  }
+
+  async acceptDriverBooking(userId: string, bookingId: string) {
+    const driver = await this.requireVerifiedDriver(userId);
+    const booking = await this.db.booking.findFirst({ where: { id: bookingId, assignedDriverId: driver.id, status: 'DRIVER_ASSIGNED' }, select: { id: true } });
+    if (!booking) throw new NotFoundException('This trip is not assigned to your driver account or is no longer available.');
+    return this.transitionStatus(bookingId, 'DRIVER_ACCEPTED', 'DRIVER', userId, 'Accepted by assigned driver');
   }
 
   private makeBookingNumber() {
@@ -298,9 +428,14 @@ export class BookingsService {
   }
 
   /** Verify a signed-in user can access a booking before returning any PII or changing payment state. */
-  async assertBookingAccess(bookingId: string, user: { phone?: string; email?: string; role?: string }) {
+  async assertBookingAccess(bookingId: string, user: { sub?: string; phone?: string; email?: string; role?: string }) {
     const booking = await this.getBookingRecord(bookingId);
     if (user?.role === 'ADMIN' || user?.role === 'OPS' || this.ownsBooking(booking, user)) return;
+    if (user?.role === 'DRIVER' && this.db && user.sub) {
+      await this.requireVerifiedDriver(user.sub);
+      const assignedToCaller = await this.db.booking.findFirst({ where: { id: bookingId, assignedDriver: { userId: user.sub } }, select: { id: true } });
+      if (assignedToCaller) return;
+    }
     throw new ForbiddenException('This booking does not belong to your account.');
   }
 

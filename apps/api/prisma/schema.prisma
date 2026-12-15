@@ -322,8 +322,10 @@ model StateTaxRule {
 
 model User {
   id            String    @id @default(uuid())
-  phone         String    @unique
+  phone         String?   @unique
   phoneVerified Boolean   @default(false)
+  passwordHash  String?
+  authProvider  String?   // phone, email, or google
   email         String?   @unique
   name          String?
   avatarUrl     String?
@@ -341,6 +343,7 @@ model User {
   reviews       Review[]
   savedAddresses SavedAddress[]
   auditActions  AuditLog[]      @relation("AuditActor")
+  driverRideBookings DriverRideBooking[]
 }
 
 model Role {
@@ -462,6 +465,43 @@ model Driver {
   trips     Trip[]
   payouts   Payout[]
   reviews   Review[]
+  rideOffers DriverRideOffer[]
+}
+
+model DriverRideOffer {
+  id                String   @id @default(uuid())
+  driverId          String
+  driver            Driver   @relation(fields: [driverId], references: [id], onDelete: Restrict)
+  fromCity          String
+  toCity            String
+  departureAt       DateTime
+  vehicleCategory   String
+  seatsTotal        Int
+  seatsAvailable    Int
+  pricePerSeatPaise Int
+  isPublished       Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  bookings          DriverRideBooking[]
+
+  @@index([isPublished, departureAt, fromCity, toCity])
+  @@index([driverId, departureAt])
+}
+
+model DriverRideBooking {
+  id          String   @id @default(uuid())
+  offerId     String
+  offer       DriverRideOffer @relation(fields: [offerId], references: [id], onDelete: Restrict)
+  customerId  String
+  customer    User     @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  seats       Int
+  status      String   @default("CONFIRMED")
+  createdAt   DateTime @default(now())
+  cancelledAt DateTime?
+
+  @@unique([offerId, customerId])
+  @@index([customerId, createdAt])
+  @@index([offerId, status])
 }
 
 model DriverDocument {

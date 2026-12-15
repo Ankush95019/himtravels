@@ -8,7 +8,7 @@ import { setAdminSession } from '@/lib/admin-auth';
 
 export default function AdminLoginPage() {
   const router = useRouter();
-  const [phone, setPhone] = useState('+919800000000');
+  const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
   const [loading, setLoading] = useState(false);
@@ -78,13 +78,6 @@ export default function AdminLoginPage() {
               </div>
             </div>
 
-            <div className="mt-6 rounded-2xl bg-brand-50/80 border border-brand-100 p-4 text-xs leading-5 text-brand-800">
-              <div className="flex gap-2.5">
-                <Shield className="h-4 w-4 flex-none mt-0.5" />
-                <p><span className="font-semibold">Demo mode:</span> use the default admin number and OTP <span className="font-mono font-semibold">123456</span> (dev master OTP). In production this uses MSG91 OTP + RBAC.</p>
-              </div>
-            </div>
-
           {step === 'phone' ? (
             <form onSubmit={requestOtp} className="mt-6 space-y-4">
               <div>
@@ -105,7 +98,7 @@ export default function AdminLoginPage() {
                 <label className="label-text" htmlFor="otp">Enter OTP</label>
                 <div className="relative">
                   <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7A8783]" />
-                  <input id="otp" className="input-field pl-10 tracking-[0.3em]" value={otp} onChange={(e) => setOtp(e.target.value)} placeholder="123456" inputMode="numeric" />
+                  <input id="otp" className="input-field pl-10 tracking-[0.3em]" value={otp} onChange={(e) => setOtp(e.target.value)} placeholder="Enter one-time code" inputMode="numeric" />
                 </div>
                 <p className="mt-2 text-xs text-[#6B7C76]">OTP sent to <span className="font-medium text-ink-900">{phone}</span>. {message}</p>
               </div>

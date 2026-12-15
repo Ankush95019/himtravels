@@ -13,15 +13,15 @@ export class AuthAdminController {
 
   @Roles('ADMIN', 'OPS')
   @Get('admin/customers')
-  list() {
-    return { data: this.auth.listUsersAdmin() };
+  async list() {
+    return { data: await this.auth.listUsersAdmin() };
   }
 
   @Roles('ADMIN', 'OPS')
   @Patch('admin/customers/:id')
   async setBlocked(@Param('id') id: string, @Body() b: any, @Req() r: any) {
     const blocked = b?.blocked === true;
-    const user = this.auth.setUserBlocked(id, blocked);
+    const user = await this.auth.setUserBlocked(id, blocked);
     this.audit.record({
       actorId: r.user?.sub,
       actorPhone: r.user?.phone,

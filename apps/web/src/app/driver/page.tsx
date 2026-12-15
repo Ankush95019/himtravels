@@ -1,200 +1,190 @@
 'use client';
-import { useEffect, useState } from 'react';
-import { Car, ClipboardCheck, IndianRupee, Siren, Clock3, MapPin, LogIn, Navigation, ShieldCheck, SearchX } from 'lucide-react';
+import { useState } from 'react';
+import { Car, MapPin, LogIn } from 'lucide-react';
 import { api, isApiEnabled } from '@/lib/api';
-import { formatPaise } from '@/lib/utils';
-import { EMPTY_LEGS_SEED } from '@/lib/platform-data';
-import { Select } from '@/components/ui/Select';
-import { DatePicker } from '@/components/ui/DateTimePicker';
-
-const DEMO_TRIPS = [
-  { id: 'GC-DEMO-1', from: 'Chandigarh', to: 'Shimla', pickupAt: 'Today 09:00', customer: 'Priya Sharma', farePaise: 322000, payoutPaise: 283360, status: 'ASSIGNED' },
-  { id: 'GC-DEMO-2', from: 'Manali', to: 'Chandigarh', pickupAt: 'Tomorrow 09:00', customer: 'Empty-leg return', farePaise: 665000, payoutPaise: 585200, status: 'EMPTY_LEG_SUGGESTION' },
-];
+import { toast } from '@/lib/toast';
 
 export default function DriverPwaPage() {
-  const [phone, setPhone] = useState(''); const [otp, setOtp] = useState(''); const [step, setStep] = useState<'phone' | 'otp' | 'app'>('phone');
-  const [trips, setTrips] = useState<any[]>(DEMO_TRIPS);
-  const [msg, setMsg] = useState('');
-  const [checklist, setChecklist] = useState({ tyres: false, brakes: false, lights: false, snowKit: false, fuel: false });
+  const [phone, setPhone] = useState('');
+  const [otp, setOtp] = useState('');
+  const [step, setStep] = useState<'phone' | 'otp' | 'app'>('phone');
+  const [trips, setTrips] = useState<any[]>([]);
+  const [rides, setRides] = useState<any[]>([]);
+  const [message, setMessage] = useState('');
   const [tripOtp, setTripOtp] = useState('');
-  const RETURN_CITIES = ['Chandigarh', 'Shimla', 'Manali', 'Kullu', 'Mandi', 'Dharamshala', 'Kasol', 'Jibhi', 'Kasauli', 'Solan', 'Dalhousie', 'Bir Billing'];
-  const [currentCity, setCurrentCity] = useState('Manali');
-  const [homeCity, setHomeCity] = useState('Chandigarh');
-  const [retVehicle, setRetVehicle] = useState('');
-  const [suggestions, setSuggestions] = useState<any[]>([]);
-  const loadReturnTrips = async () => {
+  const [editingRideId, setEditingRideId] = useState('');
+  const [rideForm, setRideForm] = useState({ fromCity: '', toCity: '', departureAt: '', vehicleCategory: 'SEDAN', seatsTotal: '4', pricePerSeat: '' });
+
+  const requestOtp = async () => {
     try {
-      const r: any = await api.returnTrips({ currentCity, homeCity, vehicleCategory: retVehicle || undefined });
-      setSuggestions((r?.data || []).map((m: any) => ({ ...m.leg, matchType: m.matchType, reason: m.reason })));
-    } catch {
-      setSuggestions(EMPTY_LEGS_SEED.filter((l: any) => l.fromCity.toLowerCase() === currentCity.toLowerCase()).map((l: any) => ({ ...l, matchType: l.toCity.toLowerCase() === homeCity.toLowerCase() ? 'HOME' : 'ON_THE_WAY', reason: '' })));
+      if (!isApiEnabled()) throw new Error('Driver sign-in is unavailable while the API is disabled.');
+      await api.requestOtp({ phone, purpose: 'LOGIN' });
+      setStep('otp');
+      setMessage('OTP sent. Enter the code received on your registered phone.');
+      toast('Driver sign-in code sent.');
+    } catch (error: any) {
+      setMessage(error?.message || 'Could not send OTP.');
     }
   };
-  useEffect(() => { void loadReturnTrips(); }, [currentCity, homeCity, retVehicle]);
-  const claimTrip = async (leg: any) => {
+
+  const verify = async () => {
     try {
-      const r: any = await api.claimReturnTrip(leg.id, { driverName: 'Driver PWA' });
-      setMsg(`Return trip claimed ✓ Ref ${r?.data?.claimRef || ''} — ${leg.fromCity} → ${leg.toCity}. Ops will share customer details shortly.`);
-      setSuggestions((x) => x.filter((y) => y.id !== leg.id));
-    } catch (e: any) { setMsg(e?.message || 'Claim failed — this trip may already be taken.'); void loadReturnTrips(); }
+      const result: any = await api.verifyOtp({ phone, otp, purpose: 'LOGIN' });
+      if (result?.user?.role !== 'DRIVER' || !result?.accessToken) {
+        setMessage('This phone is not linked to an active, verified driver account. Contact driver support.');
+        return;
+      }
+      localStorage.setItem('giricab_driver_session', JSON.stringify({ accessToken: result.accessToken, user: result.user }));
+      const [assigned, published]: any = await Promise.all([api.driverTrips(), api.driverRideOffers()]);
+      setTrips(assigned?.data || []);
+      setRides(published?.data || []);
+      setStep('app');
+      setMessage('Signed in to your driver account.');
+      toast('Driver account signed in.');
+    } catch (error: any) {
+      setMessage(error?.message || 'Invalid OTP or driver account unavailable.');
+    }
   };
 
-  const KYC_LABELS: Record<string, string> = { DRIVING_LICENCE: 'Driving licence', RC_BOOK: 'Vehicle RC book', PERMIT: 'Commercial permit', INSURANCE: 'Vehicle insurance', PUC: 'PUC certificate', POLICE_VERIFICATION: 'Police verification' };
-  const [driverOptions, setDriverOptions] = useState<any[]>([{ id: 'drv_001', name: 'Ramesh Thakur' }, { id: 'drv_002', name: 'Suresh Kumar' }, { id: 'drv_003', name: 'Vikram Rana' }]);
-  const [kycDriverId, setKycDriverId] = useState('drv_001');
-  const [kyc, setKyc] = useState<any>(null);
-  const [kycDoc, setKycDoc] = useState('DRIVING_LICENCE');
-  const [kycNum, setKycNum] = useState('');
-  const [kycExp, setKycExp] = useState('');
-  const loadKyc = async (id: string) => { try { const r: any = await api.getDriverKyc(id); setKyc(r?.data || null); } catch { setKyc(null); } };
-  useEffect(() => { void loadKyc(kycDriverId); }, [kycDriverId]);
-  useEffect(() => { if (isApiEnabled()) api.listDrivers().then((r: any) => { const d = r?.data || []; if (Array.isArray(d) && d.length) setDriverOptions(d.map((x: any) => ({ id: x.id, name: x.name }))); }).catch(() => {}); }, []);
-  const submitKyc = async () => {
+  const acknowledgeTrip = async (bookingId: string) => {
     try {
-      const r: any = await api.submitDriverKyc(kycDriverId, { docType: kycDoc, number: kycNum.trim(), expiryDate: kycExp || undefined });
-      setKyc(r?.data || null);
-      setMsg(`Document submitted — ${KYC_LABELS[kycDoc]} is now PENDING review by our Verification Officer.`);
-      setKycNum(''); setKycExp('');
-    } catch (e: any) { setMsg(e?.message || 'Could not submit document.'); }
+      await api.acceptDriverTrip(bookingId);
+      setTrips((rows) => rows.map((row) => row.id === bookingId ? { ...row, driverAccepted: true } : row));
+      setMessage('Ride assignment acknowledged.');
+      toast('Ride assignment acknowledged.');
+    } catch (error: any) {
+      setMessage(error?.message || 'Ride assignment could not be accepted.');
+    }
   };
-  const kycPill = (st: string) => st === 'VERIFIED' ? 'bg-brand-700 text-white' : st === 'REJECTED' ? 'bg-red-600 text-white' : st === 'PENDING' ? 'bg-amber-100 text-amber-800' : 'bg-sand-100 text-[#7A8783]';
 
-  useEffect(() => { if (isApiEnabled()) api.listDrivers().then(() => {}).catch(() => {}); }, []);
+  const saveRide = async () => {
+    try {
+      const payload = {
+        fromCity: rideForm.fromCity,
+        toCity: rideForm.toCity,
+        departureAt: new Date(rideForm.departureAt).toISOString(),
+        vehicleCategory: rideForm.vehicleCategory,
+        seatsTotal: Number(rideForm.seatsTotal),
+        pricePerSeatPaise: Math.round(Number(rideForm.pricePerSeat) * 100),
+      };
+      if (editingRideId) await api.updateDriverRideOffer(editingRideId, payload);
+      else await api.createDriverRideOffer(payload);
+      const result: any = await api.driverRideOffers();
+      setRides(result?.data || []);
+      setEditingRideId('');
+      setRideForm({ fromCity: '', toCity: '', departureAt: '', vehicleCategory: 'SEDAN', seatsTotal: '4', pricePerSeat: '' });
+      setMessage(editingRideId ? 'Ride listing updated.' : 'Ride published and visible to customers.');
+      toast(editingRideId ? 'Ride listing updated.' : 'Ride published.');
+    } catch (error: any) {
+      setMessage(error?.message || 'Could not save the ride listing.');
+    }
+  };
 
-  const requestOtp = async () => { try { if (isApiEnabled()) await api.requestOtp({ phone, purpose: 'LOGIN' }); } catch {} setStep('otp'); setMsg('OTP sent. Demo code: 123456'); };
-  const verify = async () => { try { if (isApiEnabled()) await api.verifyOtp({ phone, otp, purpose: 'LOGIN' }); setStep('app'); } catch (e: any) { if (otp === '123456') setStep('app'); else setMsg(e?.message || 'Invalid OTP (demo: 123456)'); } };
-  const verifyTripStart = async (bookingId: string) => {
-    try { if (isApiEnabled()) await api.verifyTripOtp(bookingId, 'START', tripOtp); setMsg(`Trip ${bookingId} started with OTP ✓`); setTrips((t) => t.map((x) => x.id === bookingId ? { ...x, status: 'IN_TRIP' } : x)); }
-    catch (e: any) { setMsg(e?.message || 'Check the customer Trip Pass OTP'); }
+  const editRide = (ride: any) => {
+    setEditingRideId(ride.id);
+    setRideForm({
+      fromCity: ride.fromCity,
+      toCity: ride.toCity,
+      departureAt: new Date(ride.departureAt).toISOString().slice(0, 16),
+      vehicleCategory: ride.vehicleCategory,
+      seatsTotal: String(ride.seatsTotal),
+      pricePerSeat: (ride.pricePerSeatPaise / 100).toFixed(2),
+    });
+  };
+
+  const withdrawRide = async (rideId: string) => {
+    try {
+      const result: any = await api.withdrawDriverRideOffer(rideId);
+      setRides((rows) => rows.map((ride) => ride.id === rideId ? { ...ride, isPublished: false } : ride));
+      setMessage(result?.consequence || 'Ride withdrawn from customer search.');
+      toast('Ride listing withdrawn; existing customer bookings were not cancelled.', 'info');
+    } catch (error: any) {
+      setMessage(error?.message || 'Could not withdraw this listing.');
+    }
+  };
+
+  const startTrip = async (bookingId: string) => {
+    try {
+      await api.verifyTripOtp(bookingId, 'START', tripOtp);
+      setTrips((rows) => rows.map((row) => row.id === bookingId ? { ...row, status: 'IN_TRIP' } : row));
+      setTripOtp('');
+      setMessage('Customer OTP verified; trip started.');
+      toast('Trip started.');
+    } catch (error: any) {
+      setMessage(error?.message || 'Could not start trip. Check the customer Trip Pass OTP.');
+    }
   };
 
   if (step !== 'app') return (
     <div className="container-page max-w-md py-14">
-      <span className="eyebrow"><Car className="h-3.5 w-3.5" /> Driver PWA</span>
-      <h1 className="mt-4 font-display text-3xl">Driver login</h1>
-      <p className="mt-2 text-sm text-[#5A6A66]">Phone OTP only. Your trips, earnings, return-leg suggestions and rest reminders live here — installable, low-data, works on 2G stretches with SMS fallback.</p>
+      <span className="eyebrow"><Car className="h-3.5 w-3.5" /> Driver portal</span>
+      <h1 className="mt-4 font-display text-3xl">Driver sign-in</h1>
+      <p className="mt-2 text-sm text-[#5A6A66]">Use the phone number on an active, verified driver profile. Customer accounts cannot enter the driver portal.</p>
       <div className="card mt-6 grid gap-3 p-5">
-        {msg ? <p className="rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-800">{msg}</p> : null}
-        {step === 'phone' ? (<>
-          <label className="label-text">Registered mobile<input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91…" className="input-field mt-1" /></label>
+        {message ? <p role="status" className="rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-800">{message}</p> : null}
+        {step === 'phone' ? <>
+          <label className="label-text">Registered mobile<input value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+91…" className="input-field mt-1" /></label>
           <button onClick={requestOtp} disabled={phone.length < 10} className="btn-primary justify-center disabled:opacity-50"><LogIn className="h-4 w-4" /> Send OTP</button>
-        </>) : (<>
-          <label className="label-text">OTP<input value={otp} onChange={(e) => setOtp(e.target.value)} placeholder="123456" className="input-field mt-1" /></label>
-          <button onClick={verify} className="btn-primary justify-center">Verify &amp; open app</button>
-          <button onClick={() => setStep('phone')} className="text-sm text-brand-700 underline">Back</button>
-        </>)}
+        </> : <>
+          <label className="label-text">One-time code<input value={otp} onChange={(event) => setOtp(event.target.value)} placeholder="Enter one-time code" className="input-field mt-1" /></label>
+          <button onClick={verify} className="btn-primary justify-center">Verify &amp; open driver portal</button>
+          <button onClick={() => { setStep('phone'); setOtp(''); }} className="text-sm text-brand-700 underline">Back</button>
+        </>}
       </div>
     </div>
   );
 
-  const earnings = trips.reduce((a, t) => a + (t.payoutPaise || 0), 0);
   return (
     <div className="container-page py-10">
-      <span className="eyebrow"><Car className="h-3.5 w-3.5" /> Namaste, Driver ji</span>
-      <h1 className="mt-3 font-display text-3xl">Today on GiriCab</h1>
-      {msg ? <p className="mt-3 rounded-xl bg-brand-50 px-4 py-3 text-sm text-brand-800">{msg}</p> : null}
-      <div className="mt-5 grid gap-4 sm:grid-cols-3">
-        <div className="card p-5"><IndianRupee className="h-5 w-5 text-brand-600" /><p className="mt-2 text-2xl font-bold">{formatPaise(earnings)}</p><p className="text-sm text-[#7A8783]">Upcoming payout (Tue weekly) • transparent 12% commission, no hidden cuts</p></div>
-        <div className="card p-5"><Clock3 className="h-5 w-5 text-brand-600" /><p className="mt-2 font-semibold">Rest rule active</p><p className="text-sm text-[#5A6A66]">Max 10 hrs hill driving/day. We’ll remind you to halt — fatigue on hairpins is not negotiable.</p></div>
-        <div className="card p-5"><Siren className="text-red-600 h-5 w-5" /><p className="mt-2 font-semibold">SOS</p><button onClick={() => setMsg('SOS shared with control room + 112.')} className="btn-dawn mt-2">Trigger SOS</button></div>
-      </div>
+      <span className="eyebrow"><Car className="h-3.5 w-3.5" /> Driver portal</span>
+      <h1 className="mt-3 font-display text-3xl">Your assigned rides</h1>
+      {message ? <p role="status" className="mt-3 rounded-xl bg-brand-50 px-4 py-3 text-sm text-brand-800">{message}</p> : null}
 
-      <h2 className="mt-8 font-display text-2xl">Your trips</h2>
-      <div className="mt-3 grid gap-4 md:grid-cols-2">
-        {trips.map((t: any) => (
-          <article key={t.id} className="card p-5">
-            <p className="flex items-center gap-2 font-semibold"><MapPin className="h-4 w-4 text-brand-600" /> {t.from} → {t.to}</p>
-            <p className="mt-1 text-sm text-[#7A8783]">{t.pickupAt} • {t.customer} • payout {formatPaise(t.payoutPaise)}</p>
-            <p className="mt-1 text-xs font-bold text-brand-700">{t.status}</p>
-            <div className="mt-3 flex gap-2"><input value={tripOtp} onChange={(e) => setTripOtp(e.target.value)} placeholder="Customer START OTP" className="input-field" /><button onClick={() => verifyTripStart(t.id)} className="btn-primary shrink-0">Start trip</button></div>
-          </article>
-        ))}
-      </div>
-
-      <div className="card mt-6 p-5">
-        <p className="flex items-center gap-2 font-display text-xl"><Navigation className="h-5 w-5 text-brand-600" /> Return trips toward home</p>
-        <p className="mt-1 text-sm text-[#5A6A66]">Finish a drop, tell us where you are — we match empty-leg cars heading your way home, so you never run back empty. Claim instantly; ops confirms customer details.</p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-3">
-          <label className="text-sm font-medium text-[#5A6A66]">I am finishing at
-            <Select value={currentCity} onChange={setCurrentCity} ariaLabel="Current city" className="mt-1" options={RETURN_CITIES.map((c) => ({ value: c, label: c }))} /></label>
-          <label className="text-sm font-medium text-[#5A6A66]">Home / base city
-            <Select value={homeCity} onChange={setHomeCity} ariaLabel="Home city" className="mt-1" options={RETURN_CITIES.map((c) => ({ value: c, label: c }))} /></label>
-          <label className="text-sm font-medium text-[#5A6A66]">My vehicle
-            <Select value={retVehicle} onChange={setRetVehicle} ariaLabel="Vehicle" placeholder="Any" className="mt-1" options={[{ value: '', label: 'Any vehicle' }, { value: 'HATCHBACK', label: 'Hatchback' }, { value: 'SEDAN', label: 'Sedan' }, { value: 'SUV_ERtIGA', label: 'SUV (Ertiga-class)' }, { value: 'SUV_INNOVA_CRYSTA', label: 'Premium SUV (Innova Crysta)' }, { value: 'TEMPO_TRAVELLER_12', label: 'Tempo Traveller 12' }]} /></label>
+      <section className="card mt-6 p-5">
+        <h2 className="font-display text-2xl">Publish and manage a ride</h2>
+        <p className="mt-1 text-sm text-[#5A6A66]">Published rides are visible to customers. Confirmed customer bookings lock listing edits; withdrawing a ride never cancels customer reservations.</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <label className="label-text">From city<input value={rideForm.fromCity} onChange={(event) => setRideForm({ ...rideForm, fromCity: event.target.value })} className="input-field mt-1" maxLength={80} /></label>
+          <label className="label-text">To city<input value={rideForm.toCity} onChange={(event) => setRideForm({ ...rideForm, toCity: event.target.value })} className="input-field mt-1" maxLength={80} /></label>
+          <label className="label-text">Departure time<input type="datetime-local" value={rideForm.departureAt} onChange={(event) => setRideForm({ ...rideForm, departureAt: event.target.value })} className="input-field mt-1" /></label>
+          <label className="label-text">Vehicle category<input value={rideForm.vehicleCategory} onChange={(event) => setRideForm({ ...rideForm, vehicleCategory: event.target.value })} className="input-field mt-1" maxLength={50} /></label>
+          <label className="label-text">Seats (1–8)<input type="number" min={1} max={8} value={rideForm.seatsTotal} onChange={(event) => setRideForm({ ...rideForm, seatsTotal: event.target.value })} className="input-field mt-1" /></label>
+          <label className="label-text">Price per seat (₹)<input type="number" min={1} step="0.01" value={rideForm.pricePerSeat} onChange={(event) => setRideForm({ ...rideForm, pricePerSeat: event.target.value })} className="input-field mt-1" /></label>
         </div>
-        <div className="mt-4 grid gap-3 md:grid-cols-2">
-          {suggestions.map((l: any) => (
-            <article key={l.id} className="rounded-2xl bg-brand-50 p-4">
-              <p className="flex items-center gap-2 font-semibold"><MapPin className="h-4 w-4 shrink-0 text-brand-600" /> {l.fromCity} → {l.toCity}
-                <span className={`ml-auto rounded-full px-2 py-0.5 text-[11px] font-bold ${l.matchType === 'HOME' ? 'bg-brand-700 text-white' : 'bg-white text-brand-800'}`}>{l.matchType === 'HOME' ? 'Heads home' : l.matchType === 'TOWARD_HOME' ? 'Moving your way' : 'Paid run'}</span></p>
-              <p className="mt-1 text-sm text-[#5A6A66]">{l.date} • {l.departTime} • {l.vehicleModel} ({l.vehicleCategory})</p>
-              {l.reason ? <p className="mt-1 text-xs font-medium text-brand-700">{l.reason}</p> : null}
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm"><s className="text-[#7A8783]">{formatPaise(l.normalPaise)}</s> <b>{formatPaise(l.dealPaise ?? l.normalPaise)}</b> <span className="text-xs font-bold text-brand-700">save {formatPaise((l.normalPaise || 0) - (l.dealPaise ?? (l.normalPaise || 0)))}</span></span>
-                <button onClick={() => void claimTrip(l)} className="btn-primary shrink-0">Claim return trip</button>
-              </div>
+        <div className="mt-4 flex gap-3">
+          <button onClick={() => void saveRide()} className="btn-primary">{editingRideId ? 'Save changes' : 'Publish ride'}</button>
+          {editingRideId ? <button onClick={() => { setEditingRideId(''); setRideForm({ fromCity: '', toCity: '', departureAt: '', vehicleCategory: 'SEDAN', seatsTotal: '4', pricePerSeat: '' }); }} className="btn-secondary">Stop editing</button> : null}
+        </div>
+        <div className="mt-5 grid gap-3 md:grid-cols-2">
+          {rides.map((ride) => (
+            <article key={ride.id} className="rounded-xl border border-[#ECEAE5] p-4">
+              <p className="font-semibold">{ride.fromCity} → {ride.toCity}</p>
+              <p className="mt-1 text-sm text-[#5A6A66]">{new Date(ride.departureAt).toLocaleString()} · {ride.seatsAvailable}/{ride.seatsTotal} seats · ₹{(ride.pricePerSeatPaise / 100).toFixed(2)} per seat</p>
+              <p className="mt-1 text-xs text-[#7A8783]">{ride.isPublished ? 'Published' : 'Withdrawn'} · {ride._count?.bookings || 0} active customer booking(s)</p>
+              {ride.isPublished ? <div className="mt-3 flex gap-2">
+                <button disabled={(ride._count?.bookings || 0) > 0} onClick={() => editRide(ride)} className="btn-secondary disabled:opacity-50">Edit</button>
+                <button onClick={() => void withdrawRide(ride.id)} className="btn-secondary">Withdraw</button>
+              </div> : null}
             </article>
           ))}
         </div>
-        {suggestions.length === 0 ? (
-          <div className="mt-3 flex items-center gap-3 rounded-2xl border border-dashed border-brand-200 bg-brand-50/60 px-4 py-4 text-sm text-[#5A6A66] dark:border-brand-400/30 dark:bg-brand-500/10 dark:text-[#A9BDB3]">
-            <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-white text-brand-600 shadow-sm dark:bg-white/10 dark:text-brand-300"><SearchX className="h-5 w-5" aria-hidden /></span>
-            <span>No return trips from <b className="text-brand-800 dark:text-brand-100">{currentCity}</b> right now — try a nearby city; new empty legs appear daily.</span>
-          </div>
-        ) : null}
-      </div>
+        {!rides.length ? <p className="mt-4 text-sm text-[#7A8783]">No ride listings yet.</p> : null}
+      </section>
 
-      <div className="card mt-6 p-5">
-        <p className="flex items-center gap-2 font-display text-xl"><ShieldCheck className="h-5 w-5 text-brand-600" /> My documents (KYC)</p>
-        <p className="mt-1 text-sm text-[#5A6A66]">Share document details — our Verification Officer checks each one. All six verified (and none expired) clears you for GiriCab trips.</p>
-        <div className="mt-3">
-          <label className="text-sm font-medium text-[#5A6A66]">Driver
-            <Select value={kycDriverId} onChange={setKycDriverId} ariaLabel="Driver" className="mt-1 max-w-xs" options={driverOptions.map((d: any) => ({ value: d.id, label: d.name }))} /></label>
-        </div>
-        {kyc ? (
-          <>
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <div className="h-2.5 w-48 overflow-hidden rounded-full bg-sand-100"><div className="h-full rounded-full bg-brand-600 transition-all" style={{ width: `${kyc.completionPct}%` }} /></div>
-              <span className="text-sm font-semibold">{kyc.completionPct}% verified</span>
-              <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${kyc.canGoLive ? 'bg-brand-700 text-white' : 'bg-sand-100 text-[#5A6A66]'}`}>{kyc.canGoLive ? 'Cleared to go live' : 'Not yet cleared'}</span>
-              {(kyc.expiringSoon || []).length ? <span className="text-xs font-semibold text-amber-700">Renew soon: {(kyc.expiringSoon as string[]).map((d) => KYC_LABELS[d] || d).join(', ')}</span> : null}
-              {(kyc.expiredDocs || []).length ? <span className="text-xs font-semibold text-red-600">Expired: {(kyc.expiredDocs as string[]).map((d) => KYC_LABELS[d] || d).join(', ')}</span> : null}
-            </div>
-            <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
-              {(kyc.checklist || []).map((c: any) => (
-                <div key={c.docType} className="flex items-center justify-between gap-3 rounded-xl bg-sand-50 px-3.5 py-2.5 text-sm">
-                  <div>
-                    <p className="font-medium text-[#3E4F49]">{KYC_LABELS[c.docType] || c.docType}</p>
-                    <p className="text-xs text-[#7A8783]">{c.number ? `${c.number}${c.expiryDate ? ` • exp ${c.expiryDate}` : ''}` : 'Not submitted yet'}{c.note ? ` • ${c.note}` : ''}</p>
-                  </div>
-                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${kycPill(c.displayStatus)}`}>{String(c.displayStatus).replaceAll('_', ' ')}</span>
-                </div>
-              ))}
-            </div>
-            <div className="mt-4 grid gap-3 rounded-xl border border-[#ECEAE5] p-3.5 sm:grid-cols-4">
-              <label className="text-sm font-medium text-[#5A6A66]">Document
-                <Select value={kycDoc} onChange={setKycDoc} ariaLabel="Document" className="mt-1" options={Object.keys(KYC_LABELS).map((d) => ({ value: d, label: KYC_LABELS[d] }))} /></label>
-              <label className="text-sm font-medium text-[#5A6A66]">Number
-                <input value={kycNum} onChange={(e) => setKycNum(e.target.value)} placeholder="e.g. HP01B7788" className="input-field mt-1" /></label>
-              <label className="text-sm font-medium text-[#5A6A66]">Expiry date
-                <DatePicker value={kycExp} onChange={setKycExp} ariaLabel="Expiry date" placeholder="Expiry date" minKey="2000-01-01" className="mt-1" /></label>
-              <button onClick={() => void submitKyc()} disabled={!kycNum.trim()} className="btn-primary self-end disabled:opacity-50">Submit document</button>
-            </div>
-          </>
-        ) : <p className="mt-3 text-sm text-[#7A8783]">Could not load KYC status — check connection and reopen.</p>}
-      </div>
-
-      <div className="card mt-6 p-5">
-        <p className="flex items-center gap-2 font-display text-xl"><ClipboardCheck className="h-5 w-5 text-brand-600" /> Pre-trip vehicle checklist</p>
-        <p className="mt-1 text-sm text-[#5A6A66]">Tick before pickup — photos upload when network returns. This is how we keep “exact car” promises.</p>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          {Object.entries(checklist).map(([k, v]) => (
-            <label key={k} className="flex items-center gap-2 rounded-lg bg-sand-50 px-3 py-2 text-sm capitalize"><input type="checkbox" checked={v} onChange={(e) => setChecklist({ ...checklist, [k]: e.target.checked })} /> {k === 'snowKit' ? 'Snow chains / winter kit' : k}</label>
-          ))}
-        </div>
-      </div>
-      <p className="mt-4 text-xs text-[#7A8783]">KYC on file: DL, RC, permit, insurance, PUC, police-verification (verified by our Verification Officer role). Hill-Certified badge shows on your profile.</p>
+      <h2 className="mt-8 font-display text-2xl">Assigned cab bookings</h2>
+      {trips.length ? <div className="mt-5 grid gap-4 md:grid-cols-2">
+        {trips.map((trip: any) => (
+          <article key={trip.id} className="card p-5">
+            <p className="flex items-center gap-2 font-semibold"><MapPin className="h-4 w-4 text-brand-600" /> {trip.pickupAddress || 'Pickup'} → {trip.dropAddress || 'Drop-off'}</p>
+            <p className="mt-1 text-sm text-[#7A8783]">{new Date(trip.pickupAt).toLocaleString()} • {trip.guestName || 'Customer'} • {trip.bookingNumber}</p>
+            {trip.guestPhone ? <a href={`tel:${trip.guestPhone}`} className="mt-1 inline-block text-sm text-brand-700 underline">Call customer</a> : null}
+            <p className="mt-1 text-xs font-bold text-brand-700">{trip.status.replaceAll('_', ' ')}</p>
+            {!trip.driverAccepted && trip.status === 'DRIVER_ASSIGNED' ? <button onClick={() => void acknowledgeTrip(trip.id)} className="btn-primary mt-3">Acknowledge assignment</button> : null}
+            {['DRIVER_ASSIGNED', 'DRIVER_EN_ROUTE', 'DRIVER_ARRIVED'].includes(trip.status) ? <div className="mt-3 flex gap-2"><input value={tripOtp} onChange={(event) => setTripOtp(event.target.value)} placeholder="Customer START OTP" className="input-field" /><button onClick={() => void startTrip(trip.id)} className="btn-primary shrink-0">Start trip</button></div> : null}
+          </article>
+        ))}
+      </div> : <div className="card mt-5 p-6 text-sm text-[#5A6A66]">No bookings are currently assigned to your verified driver profile. New assignments will appear here.</div>}
+      <p className="mt-5 text-xs text-[#7A8783]">Ride data is loaded from the authenticated API and scoped to your driver profile.</p>
     </div>
   );
 }

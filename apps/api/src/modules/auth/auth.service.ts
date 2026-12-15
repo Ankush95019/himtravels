@@ -1,10 +1,11 @@
-import { Injectable, BadRequestException, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, UnauthorizedException, Optional, Inject } from '@nestjs/common';
 import { randomInt, createHmac, scrypt, randomBytes, timingSafeEqual } from 'crypto';
 import { promisify } from 'util';
 
 const scryptAsync = promisify(scrypt) as (password: string, salt: string, keylen: number) => Promise<Buffer>;
 type FetchLike = (url: string) => Promise<{ ok: boolean; status: number; json: () => Promise<any> }>;
 import * as jwt from 'jsonwebtoken';
+import { PrismaService } from '../../prisma/prisma.service';
 
 export type OtpPurpose = 'LOGIN' | 'BOOKING_VERIFY' | 'TRIP_START' | 'TRIP_END';
 
@@ -16,7 +17,7 @@ interface OtpRecord {
   attempts: number;
 }
 
-export type UserRole = 'CUSTOMER' | 'ADMIN' | 'OPS';
+export type UserRole = 'CUSTOMER' | 'DRIVER' | 'ADMIN' | 'OPS';
 
 export interface AuthUser {
   id: string;
@@ -37,9 +38,38 @@ export class AuthService {
   private byEmail = new Map<string, AuthUser>(); // normalized email -> user
   private otpRate = new Map<string, { count: number; windowStart: number }>();
 
+  constructor(@Optional() @Inject(PrismaService) private readonly prisma?: PrismaService) {}
+
+  private get db(): any | null {
+    return this.prisma?.enabled ? this.prisma.client : null;
+  }
+
+  private requireDurableAuth() {
+    if (process.env.NODE_ENV === 'production' && !this.db) {
+      throw new UnauthorizedException('Account service is temporarily unavailable.');
+    }
+  }
+
+  private authUserFromRow(row: any, provider?: 'phone' | 'email' | 'google'): AuthUser {
+    const roles = (row.roles || []).map((r: any) => r.role?.slug).filter(Boolean);
+    const activeDriver = !!row.driverProfile?.isActive && !!row.driverProfile?.isVerified;
+    const role: UserRole = roles.includes('ADMIN') ? 'ADMIN' : roles.includes('OPS') ? 'OPS' : activeDriver ? 'DRIVER' : 'CUSTOMER';
+    return {
+      id: row.id,
+      phone: row.phone || '',
+      role,
+      email: row.email || undefined,
+      name: row.name || undefined,
+      provider: provider || (row.authProvider as any) || undefined,
+      blocked: !row.isActive,
+      createdAt: row.createdAt?.toISOString?.() || undefined,
+      passwordHash: row.passwordHash || undefined,
+    };
+  }
+
   private readonly otpTtlMs = parseInt(process.env.OTP_TTL_SECONDS || '300', 10) * 1000;
   private readonly maxAttempts = parseInt(process.env.OTP_MAX_ATTEMPTS || '5', 10);
-  private readonly devMasterOtp = process.env.NODE_ENV !== 'production';
+  // No master OTP: every code must match a fresh, requested OTP.
   private readonly otpWindowMs = 10 * 60 * 1000;
   private readonly otpMaxPerWindow = parseInt(process.env.OTP_MAX_PER_WINDOW || '5', 10);
 
@@ -48,7 +78,11 @@ export class AuthService {
   }
 
   private jwtSecret() {
-    return process.env.JWT_ACCESS_SECRET || 'dev-only-secret-change-me-min-32-chars-1234';
+    const configured = process.env.JWT_ACCESS_SECRET;
+    if (process.env.NODE_ENV === 'production' && (!configured || configured.length < 32)) {
+      throw new UnauthorizedException('Authentication is not configured securely.');
+    }
+    return configured || 'dev-only-secret-change-me-min-32-chars-1234';
   }
 
   private enforceRateLimit(phone: string) {
@@ -102,12 +136,19 @@ export class AuthService {
           console.log(`[AUTH][MSG91 OTP] sent phone=${normalized} purpose=${purpose} status=${res.status}`);
         }
       } catch (e: any) {
-        if (process.env.NODE_ENV === 'production') throw e;
+        if (process.env.NODE_ENV === 'production') {
+          this.otps.delete(this.key(normalized, purpose));
+          throw e;
+        }
         console.warn(`[AUTH][MSG91 OTP] error, dev fallback: ${e?.message || e}`);
         console.log(`[AUTH][DEV OTP fallback] phone=${normalized} purpose=${purpose} code=${code}`);
       }
     } else {
-      // DEV MODE: log OTP to console. Configure MSG91_AUTH_KEY + MSG91_OTP_TEMPLATE_ID for real SMS.
+      if (process.env.NODE_ENV === 'production') {
+        this.otps.delete(this.key(normalized, purpose));
+        throw new BadRequestException('OTP delivery is not configured. Please try again later.');
+      }
+      // Development-only delivery fallback; never use this path in production.
       console.log(`[AUTH][DEV OTP] phone=${normalized} purpose=${purpose} code=${code}`);
     }
 
@@ -116,8 +157,8 @@ export class AuthService {
       phone: normalized,
       purpose,
       expiresInSeconds: Math.floor(this.otpTtlMs / 1000),
-      // Never return code in production. In dev, we hint.
-      devHint: this.devMasterOtp ? 'Dev mode: use the OTP logged by the API, or 123456.' : undefined,
+      // OTP codes are never returned by the API, in any environment.
+      devHint: undefined,
     };
   }
 
@@ -135,18 +176,33 @@ export class AuthService {
       throw new BadRequestException('Too many attempts. Please request a new OTP.');
     }
 
-    const masterOk = this.devMasterOtp && code === '123456';
-    if (!masterOk && rec.code !== code) {
+    if (rec.code !== code) {
       throw new UnauthorizedException('Invalid OTP.');
     }
 
     this.otps.delete(this.key(normalized, purpose));
 
-    const user = this.findOrCreatePhoneUser(normalized);
+    this.requireDurableAuth();
+    const user = await this.findOrCreatePhoneUser(normalized);
     return this.issueTokens(user);
   }
 
-  private findOrCreatePhoneUser(normalizedPhone: string): AuthUser {
+  private async findOrCreatePhoneUser(normalizedPhone: string): Promise<AuthUser> {
+    if (this.db) {
+      const configuredRole = this.resolveRole(normalizedPhone);
+      let userRow = await this.db.user.upsert({
+        where: { phone: normalizedPhone },
+        create: { phone: normalizedPhone, phoneVerified: true, authProvider: 'phone', lastLoginAt: new Date(), roles: { create: { role: { connectOrCreate: { where: { slug: configuredRole }, create: { slug: configuredRole, name: configuredRole, isSystem: true } } } } } },
+        update: { phoneVerified: true, lastLoginAt: new Date() },
+        include: { roles: { include: { role: true } }, driverProfile: true },
+      });
+      if (configuredRole === 'ADMIN' || configuredRole === 'OPS') {
+        const roleRow = await this.db.role.upsert({ where: { slug: configuredRole }, create: { slug: configuredRole, name: configuredRole, isSystem: true }, update: {} });
+        await this.db.userRole.upsert({ where: { userId_roleId: { userId: userRow.id, roleId: roleRow.id } }, create: { userId: userRow.id, roleId: roleRow.id }, update: {} });
+        userRow = await this.db.user.findUnique({ where: { id: userRow.id }, include: { roles: { include: { role: true } }, driverProfile: true } });
+      }
+      return this.authUserFromRow(userRow, 'phone');
+    }
     let user = this.users.get(normalizedPhone);
     if (!user) {
       const role = this.resolveRole(normalizedPhone);
@@ -236,6 +292,20 @@ export class AuthService {
     const password = String(body?.password || '');
     if (password.length < 8) throw new BadRequestException('Password must be at least 8 characters.');
     if (password.length > 72) throw new BadRequestException('Password is too long.');
+    this.requireDurableAuth();
+    if (this.db) {
+      try {
+        const hash = await this.hashPassword(password);
+        const row = await this.db.user.create({
+          data: { email, name, passwordHash: hash, authProvider: 'email', roles: { create: { role: { connectOrCreate: { where: { slug: 'CUSTOMER' }, create: { slug: 'CUSTOMER', name: 'Customer', isSystem: true } } } } } },
+          include: { roles: { include: { role: true } } },
+        });
+        return { ok: true, user: this.publicUser(this.authUserFromRow(row, 'email')) };
+      } catch (e: any) {
+        if (e?.code === 'P2002') throw new BadRequestException('An account with this email already exists. Please sign in.');
+        throw e;
+      }
+    }
     if (this.byEmail.has(email)) {
       throw new BadRequestException('An account with this email already exists. Please sign in.');
     }
@@ -250,8 +320,18 @@ export class AuthService {
 
   async loginEmail(body: { email?: string; password?: string }) {
     const email = this.normalizeEmail(body?.email || '');
-    const user = this.byEmail.get(email);
     const password = String(body?.password || '');
+    this.requireDurableAuth();
+    if (this.db) {
+      const row = await this.db.user.findUnique({ where: { email }, include: { roles: { include: { role: true } } } });
+      const user = row ? this.authUserFromRow(row) : null;
+      if (!user || user.blocked || !user.passwordHash || !(await this.verifyPassword(password, user.passwordHash))) {
+        throw new UnauthorizedException(user?.blocked ? 'This account has been blocked. Please contact GiriCab support.' : 'Invalid email or password.');
+      }
+      await this.db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+      return this.issueTokens(user);
+    }
+    const user = this.byEmail.get(email);
     if (!user || !user.passwordHash || !(await this.verifyPassword(password, user.passwordHash))) {
       throw new UnauthorizedException('Invalid email or password.');
     }
@@ -278,6 +358,16 @@ export class AuthService {
       throw new UnauthorizedException('Google token audience mismatch.');
     }
     const email = this.normalizeEmail(info.email || '');
+    this.requireDurableAuth();
+    if (this.db) {
+      const row = await this.db.user.upsert({
+        where: { email },
+        create: { email, name: info.name || email.split('@')[0], authProvider: 'google', roles: { create: { role: { connectOrCreate: { where: { slug: 'CUSTOMER' }, create: { slug: 'CUSTOMER', name: 'Customer', isSystem: true } } } } } },
+        update: { name: info.name || undefined, lastLoginAt: new Date() },
+        include: { roles: { include: { role: true } } },
+      });
+      return this.issueTokens(this.authUserFromRow(row, 'google'));
+    }
     const user = this.findOrCreateByEmail(email, info.name, 'google');
     return this.issueTokens(user);
   }
@@ -285,12 +375,12 @@ export class AuthService {
   /* -------- admin customer management -------- */
 
   listUsersAdmin() {
-    return [...this.users.values()]
-      .map((u) => ({ ...this.publicUser(u), hasPassword: !!u.passwordHash }))
-      .reverse();
+    if (this.db) return this.db.user.findMany({ orderBy: { createdAt: 'desc' }, include: { roles: { include: { role: true } } } }).then((rows: any[]) => rows.map((row) => { const u = this.authUserFromRow(row); return { ...this.publicUser(u), hasPassword: !!u.passwordHash }; }));
+    return [...this.users.values()].map((u) => ({ ...this.publicUser(u), hasPassword: !!u.passwordHash })).reverse();
   }
 
   setUserBlocked(id: string, blocked: boolean) {
+    if (this.db) return this.db.user.update({ where: { id }, data: { isActive: !blocked }, include: { roles: { include: { role: true } } } }).then((row: any) => { const u = this.authUserFromRow(row); return { ...this.publicUser(u), hasPassword: !!u.passwordHash }; }).catch(() => { throw new NotFoundException('Customer not found.'); });
     const user = [...this.users.values()].find((u) => u.id === id);
     if (!user) throw new NotFoundException('Customer not found.');
     user.blocked = blocked === true;
@@ -305,12 +395,29 @@ export class AuthService {
 
   /** Customer own-profile (GET /auth/me) — never exposes the password hash. */
   getProfile(id: string) {
+    if (this.db) return this.db.user.findUnique({ where: { id }, include: { roles: { include: { role: true } } } }).then((row: any) => {
+      if (!row) throw new NotFoundException('Account not found.');
+      const u = this.authUserFromRow(row);
+      return { ...this.publicUser(u), hasPassword: !!u.passwordHash };
+    });
     const u = this.findById(id);
     return { ...this.publicUser(u), hasPassword: !!u.passwordHash };
   }
 
   /** Customer updates own name/email (PATCH /auth/me), scoped to themselves. */
   updateProfile(id: string, patch: { name?: string; email?: string }) {
+    if (this.db) return (async () => {
+      const row = await this.db.user.findUnique({ where: { id }, include: { roles: { include: { role: true } } } });
+      if (!row) throw new NotFoundException('Account not found.');
+      const data: any = {};
+      if (patch?.name !== undefined) { const name = String(patch.name).trim(); if (name.length < 2) throw new BadRequestException('Please enter your full name.'); data.name = name; }
+      if (patch?.email !== undefined) data.email = this.normalizeEmail(patch.email);
+      try {
+        const updated = await this.db.user.update({ where: { id }, data, include: { roles: { include: { role: true } } } });
+        const u = this.authUserFromRow(updated);
+        return { ...this.publicUser(u), hasPassword: !!u.passwordHash };
+      } catch (e: any) { if (e?.code === 'P2002') throw new BadRequestException('That email is already in use by another account.'); throw e; }
+    })();
     const user = this.findById(id);
     if (patch?.name !== undefined) {
       const name = String(patch.name).trim();
@@ -332,18 +439,26 @@ export class AuthService {
 
   /** Email/password customers change their own password (POST /auth/me/password). */
   async changePassword(id: string, body: { currentPassword?: string; newPassword?: string }) {
-    const user = this.findById(id);
-    if (!user.passwordHash) {
+    const user = this.db
+      ? (() => undefined)()
+      : this.findById(id);
+    const row = this.db ? await this.db.user.findUnique({ where: { id } }) : null;
+    const passwordHash = row?.passwordHash || user?.passwordHash;
+    const provider = row?.authProvider || user?.provider;
+    if (this.db && !row) throw new NotFoundException('Account not found.');
+    if (!passwordHash) {
       throw new BadRequestException(
-        `This account has no password — sign in with ${user.provider === 'google' ? 'Google' : 'phone OTP'} instead.`,
+        `This account has no password — sign in with ${provider === 'google' ? 'Google' : 'phone OTP'} instead.`,
       );
     }
-    if (!(await this.verifyPassword(String(body?.currentPassword || ''), user.passwordHash))) {
+    if (!(await this.verifyPassword(String(body?.currentPassword || ''), passwordHash))) {
       throw new UnauthorizedException('Current password is incorrect.');
     }
     const next = String(body?.newPassword || '');
     if (next.length < 8) throw new BadRequestException('New password must be at least 8 characters.');
-    user.passwordHash = await this.hashPassword(next);
+    const nextHash = await this.hashPassword(next);
+    if (this.db) await this.db.user.update({ where: { id }, data: { passwordHash: nextHash } });
+    else user!.passwordHash = nextHash;
     return { ok: true };
   }
 
@@ -357,10 +472,11 @@ export class AuthService {
   }
 
   private resolveRole(phone: string): UserRole {
-    const adminPhones = (process.env.ADMIN_PHONES || '+919800000000,+919999999999')
+    const adminPhones = (process.env.ADMIN_PHONES || '')
       .split(',')
-      .map((p) => this.normalizePhone(p.trim()))
-      .filter(Boolean);
+      .map((p) => p.trim())
+      .filter(Boolean)
+      .map((p) => this.normalizePhone(p));
     if (adminPhones.includes(phone)) return 'ADMIN';
     const opsPhones = (process.env.OPS_PHONES || '')
       .split(',')

@@ -54,5 +54,5 @@ Recommended: `RAZORPAY_KEY_ID/SECRET/WEBHOOK_SECRET`, `MSG91_AUTH_KEY`, `MSG91_O
 
 ## Notes
 - Money is integer paise everywhere; fare snapshots are immutable.
-- Dev OTP master code `123456` works only when `NODE_ENV != production`.
-- In-memory mode is for demo/dev only (no persistence, resets on restart).
+- There is no master OTP. OTP verification requires the exact code from a fresh request; configure an SMS provider for delivery.
+- Production account registration/login requires a connected database. In-memory auth is retained only for isolated tests/development and is not durable.
