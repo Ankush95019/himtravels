@@ -18,14 +18,23 @@ npm run db:seed                   # or: npx tsx prisma/seed.ts
 ```
 Verify: `GET /v1/health/ready` should report `db: "up"`.
 
-## 2) API (deploy separately from web)
+## 2) API (deploy separately from web) — Render via Docker
 Run the API as a long-lived Node process/container (not on Vercel serverless).
+
+**Production (Render):** service `himtravels` → https://himtravels.onrender.com/v1
+- Definition: repo-root `render.yaml` (Blueprint) + `apps/api/Dockerfile` (build context = repo root, so `packages/*` file: deps resolve).
+- Auto-deploys on push/merge to `main`. Manual redeploy: Dashboard → `himtravels` → **Manual Deploy → Deploy latest commit**.
+- First time / drift-fix: Dashboard → New → **Blueprint** → this repo (adopts/creates the `himtravels` service), then paste secret env values.
+- Container CMD runs `prisma migrate deploy` only when `DATABASE_URL` is set, then `node dist/apps/api/src/main.js` on `$PORT`.
+- Verify after deploy: `GET /v1/health` + `GET /v1/cms/guides` (Phase 4 routes) return 200.
+
+**Local equivalent:**
 ```bash
 cd apps/api
-npm install
+npm install --legacy-peer-deps
 npx prisma generate
 npm run build
-node dist/main.js                 # listens on PORT (default 4000), serves /v1
+node dist/apps/api/src/main.js    # listens on PORT (default 4000), serves /v1
 ```
 Required env (minimum): `DATABASE_URL`, `JWT_ACCESS_SECRET` (>=32 chars), `NODE_ENV=production`.
 Recommended: `RAZORPAY_KEY_ID/SECRET/WEBHOOK_SECRET`, `MSG91_AUTH_KEY`, `MSG91_OTP_TEMPLATE_ID`, `MSG91_TEMPLATE_ID`, `ADMIN_PHONES`, `CORS_ORIGIN` (your web origin).
