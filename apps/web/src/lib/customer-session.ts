@@ -72,3 +72,12 @@ export function customerInitials(user: CustomerUser): string {
   if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
   return (name.trim()[0] || 'G').toUpperCase();
 }
+
+export const OPEN_AUTH_EVENT = 'giricab-open-auth';
+
+/** Ask the Header to open the login modal (account page, CTAs). */
+export function openAuthModal(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(OPEN_AUTH_EVENT));
+  }
+}

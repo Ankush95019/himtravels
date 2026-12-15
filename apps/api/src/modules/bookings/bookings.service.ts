@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException, Inject } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Inject } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { PricingService, type QuoteRequestDto } from '../pricing/pricing.service';
 import { PaymentsService } from '../payments/payments.service';
@@ -282,6 +282,32 @@ export class BookingsService {
   async list() {
     if (this.db) return this.listDb();
     return { data: Array.from(this.bookings.values()).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) };
+  }
+
+  /** Customer-scoped: only bookings matching the signed-in user's phone/email. */
+  private ownsBooking(booking: any, user: { phone?: string; email?: string }): boolean {
+    const norm = (v: string) => (v || '').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
+    const bp = norm(booking?.customer?.phone || '');
+    const up = norm(user?.phone || '');
+    if (bp && up && bp === up) return true;
+    const be = String(booking?.customer?.email || '').toLowerCase();
+    const ue = String(user?.email || '').toLowerCase();
+    return !!be && !!ue && be === ue;
+  }
+
+  async listOwnBookings(user: { phone?: string; email?: string }) {
+    const all: any = await this.list();
+    const rows = (all?.data || []).filter((b: any) => this.ownsBooking(b, user));
+    return { data: rows };
+  }
+
+  /** Customer cancels their own booking (ownership enforced here). */
+  async cancelOwnBooking(bookingId: string, user: { sub: string; phone?: string; email?: string }, reason?: string) {
+    const booking = await this.getBookingRecord(bookingId);
+    if (!this.ownsBooking(booking, user)) {
+      throw new ForbiddenException('This booking does not belong to your account.');
+    }
+    return this.transitionStatus(bookingId, 'CANCEL_BY_CUSTOMER', 'CUSTOMER', user.sub, reason || 'Cancelled by customer');
   }
 
   async getInvoice(bookingId: string) {

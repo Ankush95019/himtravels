@@ -8,6 +8,7 @@ export interface AuthUser {
   sub: string;
   phone: string;
   role: AppRole;
+  email?: string;
 }
 
 export const ROLES_KEY = 'roles';
@@ -25,7 +26,7 @@ export function verifyAccessToken(token: string): AuthUser {
       const raw = Buffer.from(token.slice(4), 'base64url').toString('utf8');
       const payload = JSON.parse(raw);
       if (!payload?.sub || !payload?.phone || !payload?.role) throw new Error('bad payload');
-      return { sub: payload.sub, phone: payload.phone, role: payload.role as AppRole };
+      return { sub: payload.sub, phone: payload.phone, role: payload.role as AppRole, email: payload.email };
     } catch {
       throw new UnauthorizedException('Invalid or expired token.');
     }
@@ -37,6 +38,7 @@ export function verifyAccessToken(token: string): AuthUser {
       sub: String(payload.sub),
       phone: String(payload.phone || ''),
       role: (payload.role || 'CUSTOMER') as AppRole,
+      email: payload.email ? String(payload.email) : undefined,
     };
   } catch {
     throw new UnauthorizedException('Invalid or expired token.');

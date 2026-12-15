@@ -29,6 +29,11 @@ export class BookingsController {
     return this.bookingsService.listDrivers();
   }
 
+  @Get('mine')
+  async mine(@Req() req: any) {
+    return this.bookingsService.listOwnBookings({ phone: req.user?.phone, email: req.user?.email });
+  }
+
   @Public()
   @Get(':id')
   get(@Param('id') id: string) {
@@ -66,6 +71,25 @@ export class BookingsController {
   async assignDriver(@Param('id') id: string, @Body() body: { driverId: string; actorId?: string }, @Req() req: any) {
     const result = await this.bookingsService.assignDriver(id, body.driverId, body.actorId || req.user?.sub || null);
     this.audit.record({ actorId: req.user?.sub || null, actorPhone: req.user?.phone || null, actorRole: req.user?.role || null, action: 'BOOKING_ASSIGN_DRIVER', resourceType: 'booking', resourceId: id, meta: { driverId: body.driverId } });
+    return result;
+  }
+
+  @Public()
+  @Post(':id/confirm-pay-driver')
+  confirmPayDriver(@Param('id') id: string) {
+    // Pay-to-driver bookings skip online payment; the customer confirms
+    // the booking here and pays the driver at trip end (UPI/cash).
+    return this.bookingsService.confirmCash(id);
+  }
+
+  @Post(':id/cancel')
+  async cancelOwn(@Param('id') id: string, @Body() b: any, @Req() req: any) {
+    const result = await this.bookingsService.cancelOwnBooking(
+      id,
+      { sub: req.user?.sub, phone: req.user?.phone, email: req.user?.email },
+      b?.reason,
+    );
+    this.audit.record({ actorId: req.user?.sub || null, actorPhone: req.user?.phone || null, actorRole: req.user?.role || null, action: 'BOOKING_CANCELLED_BY_CUSTOMER', resourceType: 'booking', resourceId: id, meta: { reason: b?.reason } });
     return result;
   }
 

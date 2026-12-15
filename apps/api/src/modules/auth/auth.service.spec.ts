@@ -13,7 +13,8 @@ describe('AuthService email/password', () => {
     expect(reg.user.email).toBe('asha@example.com');
     expect(reg.user.name).toBe('Asha Rana');
     expect(reg.user.passwordHash).toBeUndefined();
-    expect(reg.accessToken).toBeTruthy();
+    // Registration does not sign in: client shows a toast then login form.
+    expect(reg.accessToken).toBeUndefined();
 
     const login: any = await svc.loginEmail({ email: 'asha@example.com', password: 'hillride123' });
     expect(login.user.id).toBe(reg.user.id);
@@ -48,6 +49,30 @@ describe('AuthService email/password', () => {
     svc.setUserBlocked(reg.user.id, false);
     const again: any = await svc.loginEmail({ email: 'asha@example.com', password: 'hillride123' });
     expect(again.user.id).toBe(reg.user.id);
+  });
+
+  it('reads and updates own profile, and changes password', async () => {
+    const svc = new AuthService();
+    const reg: any = await svc.registerEmail({ name: 'Asha Rana', email: 'asha@example.com', password: 'hillride123' });
+    const updated: any = svc.updateProfile(reg.user.id, { name: 'Asha R. Negi' });
+    expect(updated.name).toBe('Asha R. Negi');
+    expect(updated.passwordHash).toBeUndefined();
+
+    const profile: any = svc.getProfile(reg.user.id);
+    expect(profile.email).toBe('asha@example.com');
+    expect(profile.hasPassword).toBe(true);
+
+    await expect(svc.changePassword(reg.user.id, { currentPassword: 'nope-nope', newPassword: 'newpass123' })).rejects.toThrow(/incorrect/);
+    await svc.changePassword(reg.user.id, { currentPassword: 'hillride123', newPassword: 'newpass123' });
+    const login: any = await svc.loginEmail({ email: 'asha@example.com', password: 'newpass123' });
+    expect(login.user.id).toBe(reg.user.id);
+  });
+
+  it('rejects email takeover on profile update', async () => {
+    const svc = new AuthService();
+    const a: any = await svc.registerEmail({ name: 'Asha Rana', email: 'asha@example.com', password: 'hillride123' });
+    await svc.registerEmail({ name: 'Bala Krish', email: 'bala@example.com', password: 'hillride123' });
+    expect(() => svc.updateProfile(a.user.id, { email: 'bala@example.com' })).toThrow(/already in use/);
   });
 
   it('lists customers for admin without password hashes', async () => {

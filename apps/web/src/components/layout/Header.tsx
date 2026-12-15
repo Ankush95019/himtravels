@@ -13,9 +13,11 @@ import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring, type V
 import { api } from '@/lib/api';
 import { Select } from '@/components/ui/Select';
 import { AuthModal } from '@/components/auth/AuthModal';
+import { lockScroll, resetScrollLock, unlockScroll } from '@/lib/scroll-lock';
+import { toast } from '@/lib/toast';
 import {
   clearCustomerSession, customerDisplayName, customerInitials, getCustomerSession,
-  subscribeCustomerSession, type CustomerSession,
+  subscribeCustomerSession, OPEN_AUTH_EVENT, type CustomerSession,
 } from '@/lib/customer-session';
 
 const navLinks: { href: string; key: string; flag?: string; icon: typeof RouteIcon; tone: string }[] = [
@@ -97,13 +99,34 @@ export function Header() {
 
   useEffect(() => {
     setCustomer(getCustomerSession());
-    return subscribeCustomerSession(() => setCustomer(getCustomerSession()));
+    const unsubscribe = subscribeCustomerSession(() => setCustomer(getCustomerSession()));
+    const openAuth = () => setAuthOpen(true);
+    window.addEventListener(OPEN_AUTH_EVENT, openAuth);
+    return () => {
+      unsubscribe();
+      window.removeEventListener(OPEN_AUTH_EVENT, openAuth);
+    };
   }, []);
   useEffect(() => { setUserMenuOpen(false); }, [pathname]);
   const logoutCustomer = () => {
     clearCustomerSession();
     setUserMenuOpen(false);
+    toast('You have been logged out. See you soon!', 'info');
   };
+  const userMenuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!userMenuOpen) return;
+    const onPointer = (e: PointerEvent) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) setUserMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setUserMenuOpen(false); };
+    document.addEventListener('pointerdown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [userMenuOpen]);
   const lastY = useRef(0);
 
   useEffect(() => {
@@ -128,19 +151,18 @@ export function Header() {
   const toggleDark = () => { const v = !dark; setDark(v); document.documentElement.classList.toggle('dark', v); try { localStorage.setItem('giricab_theme', v ? 'dark' : 'light'); } catch {} };
 
   // Close mobile menu on navigation, Escape, or when viewport reaches desktop.
-  useEffect(() => { setOpen(false); }, [pathname]);
+  useEffect(() => { setOpen(false); resetScrollLock(); }, [pathname]);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
     const onResize = () => { if (window.innerWidth >= 1024) setOpen(false); };
     document.addEventListener('keydown', onKey);
     window.addEventListener('resize', onResize);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    lockScroll();
     return () => {
       document.removeEventListener('keydown', onKey);
       window.removeEventListener('resize', onResize);
-      document.body.style.overflow = prevOverflow;
+      unlockScroll();
     };
   }, [open]);
 
@@ -321,7 +343,7 @@ export function Header() {
                 <span>{supportPhone}</span>
               </a>
               {customer ? (
-                <div className="relative flex-none">
+                <div className="relative flex-none" ref={userMenuRef}>
                   <button
                     type="button"
                     onClick={() => setUserMenuOpen((v) => !v)}
@@ -339,7 +361,6 @@ export function Header() {
                   <AnimatePresence>
                     {userMenuOpen && (
                       <>
-                        <button type="button" aria-label="Close account menu" onClick={() => setUserMenuOpen(false)} className="fixed inset-0 z-40 cursor-default" />
                         <motion.div
                           role="menu"
                           initial={{ opacity: 0, y: 6, scale: 0.97 }}
@@ -352,6 +373,14 @@ export function Header() {
                             <p className="truncate text-sm font-semibold text-ink-950">{customerDisplayName(customer.user)}</p>
                             <p className="truncate text-xs text-[#7A8783]">{customer.user.email || customer.user.phone}</p>
                           </div>
+                          <Link
+                            href="/account"
+                            role="menuitem"
+                            onClick={() => setUserMenuOpen(false)}
+                            className="mt-1 flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-[#3E4F4A] transition hover:bg-brand-50 hover:text-brand-700 dark:text-[#D7E4DD] dark:hover:bg-white/[0.07]"
+                          >
+                            <User className="h-4 w-4 text-brand-600" aria-hidden /> My account
+                          </Link>
                           <Link
                             href="/my-bookings"
                             role="menuitem"

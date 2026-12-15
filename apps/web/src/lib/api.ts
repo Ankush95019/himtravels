@@ -33,17 +33,48 @@ function getAdminToken(): string | null {
   }
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = getAdminToken();
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(init.headers || {}),
-    },
-    cache: 'no-store',
-  });
+function getCustomerToken(): string | null {
+  try {
+    const raw = window.localStorage.getItem('giricab_customer');
+    return raw ? JSON.parse(raw)?.token || null : null;
+  } catch {
+    return null;
+  }
+}
+
+const REQUEST_TIMEOUT_MS = 25000;
+
+async function request<T>(path: string, init: RequestInit = {}, customer = false): Promise<T> {
+  const token = customer ? getCustomerToken() : getAdminToken();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const callerSignal = (init as any).signal as AbortSignal | undefined;
+  const onCallerAbort = () => controller.abort();
+  if (callerSignal) {
+    if (callerSignal.aborted) controller.abort();
+    else callerSignal.addEventListener('abort', onCallerAbort, { once: true });
+  }
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      ...init,
+      signal: controller.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(init.headers || {}),
+      },
+      cache: 'no-store',
+    });
+  } catch (err: any) {
+    if (err?.name === 'AbortError') {
+      throw new Error('The server took too long to respond (it may be waking up). Please try again in a moment.');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+    if (callerSignal) callerSignal.removeEventListener('abort', onCallerAbort);
+  }
   const text = await res.text();
   const data = text ? JSON.parse(text) : null;
   if (!res.ok) {
@@ -73,6 +104,18 @@ export const api = {
     request<any>('/auth/login', { method: 'POST', body: JSON.stringify(body) }),
   loginGoogle: (idToken: string) =>
     request<any>('/auth/google', { method: 'POST', body: JSON.stringify({ idToken }) }),
+  // Customer account (own data only, customer token)
+  me: () => request<any>('/auth/me', {}, true),
+  updateMe: (body: { name?: string; email?: string }) =>
+    request<any>('/auth/me', { method: 'PATCH', body: JSON.stringify(body) }, true),
+  changePassword: (body: { currentPassword: string; newPassword: string }) =>
+    request<any>('/auth/me/password', { method: 'POST', body: JSON.stringify(body) }, true),
+  myBookings: () => request<any>('/bookings/mine', {}, true),
+  cancelMyBooking: (id: string, reason?: string) =>
+    request<any>(`/bookings/${id}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) }, true),
+  confirmPayDriver: (id: string) =>
+    request<any>(`/bookings/${id}/confirm-pay-driver`, { method: 'POST' }),
+  paymentsConfig: () => request<any>('/payments/config'),
   // Admin: customer management
   adminCustomers: () => request<any>('/admin/customers'),
   setCustomerBlocked: (id: string, blocked: boolean) =>

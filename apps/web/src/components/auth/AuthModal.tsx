@@ -5,6 +5,8 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { X, Mail, Phone, KeyRound, User, Loader2, ShieldCheck, Mountain } from 'lucide-react';
 import { api } from '@/lib/api';
 import { setCustomerSession } from '@/lib/customer-session';
+import { lockScroll, unlockScroll } from '@/lib/scroll-lock';
+import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 
 declare global {
@@ -71,6 +73,7 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
       const user = res?.user || res?.data?.user;
       if (!token || !user) throw new Error('Sign-in failed. Please try again.');
       setCustomerSession({ token, user });
+      toast(`Welcome${user.name ? `, ${String(user.name).split(' ')[0]}` : ''}! You're logged in.`);
       onClose();
     },
     [onClose],
@@ -118,11 +121,10 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    lockScroll();
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prev;
+      unlockScroll();
     };
   }, [open, onClose]);
 
@@ -133,11 +135,15 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
     setBusy(true);
     setError('');
     try {
-      const res =
-        emailMode === 'register'
-          ? await api.registerEmail({ name: name.trim(), email: email.trim(), password })
-          : await api.loginEmail({ email: email.trim(), password });
-      finish(res);
+      if (emailMode === 'register') {
+        await api.registerEmail({ name: name.trim(), email: email.trim(), password });
+        toast('Account created successfully — please login to continue.');
+        setEmailMode('login');
+        setPassword('');
+        setBusy(false);
+        return;
+      }
+      finish(await api.loginEmail({ email: email.trim(), password }));
     } catch (err: any) {
       fail(err, emailMode === 'register' ? 'Could not create your account.' : 'Sign-in failed.');
       setBusy(false);

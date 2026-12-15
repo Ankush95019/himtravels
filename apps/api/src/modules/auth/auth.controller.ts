@@ -1,10 +1,25 @@
-import { Body, Controller, Post, Inject } from '@nestjs/common';
+import { Body, Controller, Get, Patch, Post, Inject, Req } from '@nestjs/common';
 import { AuthService, type OtpPurpose } from './auth.service';
 import { Public } from '../../common/auth';
 
 @Controller('auth')
 export class AuthController {
   constructor(@Inject(AuthService) private readonly authService: AuthService) {}
+
+  @Get('me')
+  me(@Req() r: any) {
+    return { data: this.authService.getProfile(r.user.sub) };
+  }
+
+  @Patch('me')
+  updateMe(@Req() r: any, @Body() b: any) {
+    return { data: this.authService.updateProfile(r.user.sub, b || {}) };
+  }
+
+  @Post('me/password')
+  changePassword(@Req() r: any, @Body() b: any) {
+    return this.authService.changePassword(r.user.sub, b || {});
+  }
 
   @Public()
   @Post('otp/request')
