@@ -1,9 +1,9 @@
 # GiriCab – Deploy / Go-Live Runbook (Phase 1)
 
-## Current status (2026-12-14) — Phases 2-3 shipped; see docs/PHASE_REPORT.md
-- **Web (Next.js)**: `apps/web` builds cleanly. Vercel project `giricab-web` (`prj_H5R0isHRGWb67RqTOa7zaZdyUxAb`, team `team_CfOK4czuV4pczaZ3MsRiJPUI`) is linked to GitHub `Ankush95019/himtravels` (branch `main`, root `apps/web`, `sourceFilesOutsideRootDirectory=true`). **No deployments yet.**
-- **API (NestJS)**: `apps/api` runs (`/v1`). Dual-mode: uses Postgres via Prisma when `DATABASE_URL` is set; falls back to in-memory (no persistence) when not.
-- **Blockers to production**: no `DATABASE_URL` wired, no real MSG91/Razorpay keys, no deployed API URL set as `API_PROXY_TARGET` on Vercel, workspace not pushed to the linked GitHub repo.
+## Current status (2026-12-15) — Phases 0–4 shipped; see docs/PHASE_REPORT.md
+- **Web (Next.js)**: ✅ Deployed on Vercel project `giricab-web` (`prj_H5R0isHRGWb67RqTOa7zaZdyUxAb`), linked to GitHub `Ankush95019/himtravels` branch `main` (root `apps/web`). Production auto-deploys on merge to `main`. `API_PROXY_TARGET=https://himtravels.onrender.com`.
+- **API (NestJS)**: ✅ Live on Render (`https://himtravels.onrender.com/v1`) via `apps/api/Dockerfile` (repo-root build context) + repo-root `render.yaml` Blueprint (auto-deploy from `main`). **DB-connected (2026-12-15)**: `DATABASE_URL` = Supabase session pooler (`?pgbouncer=true`) → `/v1/health/ready` shows `db: up`. Falls back to in-memory demo mode if unset.
+- **Paid providers parked (founder decision)**: add Razorpay/MSG91/WhatsApp keys at commercial launch (env-only, adapters ready); founder inputs (rates, support number, legal) per `docs/ASSUMPTIONS.md`.
 
 ## 1) Database (required for persistence)
 Provision Postgres (PostGIS optional) and set:
