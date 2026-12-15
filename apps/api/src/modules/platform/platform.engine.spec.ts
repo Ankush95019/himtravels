@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeCancellationRefund, scoreDriversForDispatch, emptyLegPricing, seatSharingPerSeatPaise, tripOtpForBooking, canReviewBooking, compareRideOptions, matchReturnTrips, kycSummary, isKycDocType, KYC_REQUIRED_DOCS } from './platform.engine';
+import { computeCancellationRefund, scoreDriversForDispatch, emptyLegPricing, seatSharingPerSeatPaise, tripOtpForBooking, canReviewBooking, compareRideOptions, matchReturnTrips, kycSummary, isKycDocType, KYC_REQUIRED_DOCS, normalizePhoneKey, referralCodeForPhone, evaluateReferralSettlement, REFERRAL_REWARD_PAISE } from './platform.engine';
 
 const now = '2026-12-20T00:00:00.000Z';
 const at = (h: number) => new Date(Date.parse(now) + h * 3600_000).toISOString();
@@ -126,5 +126,28 @@ describe('driver KYC summary', () => {
     expect(isKycDocType('RC_BOOK')).toBe(true);
     expect(isKycDocType('PASSPORT')).toBe(false);
     expect(isKycDocType(undefined)).toBe(false);
+  });
+});
+
+describe('referral rewards', () => {
+  it('normalizes phones to +91 last-10 key', () => {
+    expect(normalizePhoneKey('+91 98160 11101')).toBe('+919816011101');
+    expect(normalizePhoneKey('9816011101')).toBe('+919816011101');
+    expect(normalizePhoneKey('')).toBe('');
+    expect(normalizePhoneKey(undefined)).toBe('');
+  });
+  it('derives a stable code across formats', () => {
+    const a = referralCodeForPhone('+919816011101');
+    expect(a).toBe(referralCodeForPhone('98160 11101'));
+    expect(a.startsWith('GC')).toBe(true);
+    expect(a.length).toBe(8);
+    expect(REFERRAL_REWARD_PAISE).toBe(25000);
+  });
+  it('settles only on first completion, exactly once', () => {
+    const attr = { code: 'GCXXXXXX', inviterPhone: '+919816011101', invitedPhone: '+919816011102', createdAt: '2026-12-15T00:00:00.000Z' };
+    expect(evaluateReferralSettlement({ bookingStatus: 'IN_TRIP', attribution: attr }).eligible).toBe(false);
+    expect(evaluateReferralSettlement({ bookingStatus: 'COMPLETED', attribution: attr }).eligible).toBe(true);
+    expect(evaluateReferralSettlement({ bookingStatus: 'COMPLETED', attribution: { ...attr, settledBookingId: 'b1' } }).eligible).toBe(false);
+    expect(evaluateReferralSettlement({ bookingStatus: 'COMPLETED', attribution: null }).eligible).toBe(false);
   });
 });

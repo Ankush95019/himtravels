@@ -4,6 +4,7 @@ import { PricingService, type QuoteRequestDto } from '../pricing/pricing.service
 import { PaymentsService } from '../payments/payments.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { PlatformService } from '../platform/platform.service';
 import { assertTransition, type BookingStatus, type BookingAction, type ActorType } from './booking-state.machine';
 
 export interface CreateBookingDto {
@@ -77,6 +78,7 @@ export class BookingsService {
     @Inject(PaymentsService) private readonly paymentsService: PaymentsService,
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(NotificationsService) private readonly notifications: NotificationsService,
+    @Inject(PlatformService) private readonly platform: PlatformService,
   ) {}
 
   private get db() {
@@ -189,8 +191,14 @@ export class BookingsService {
   }
 
   async transitionStatus(bookingId: string, action: BookingAction, actorType: ActorType, actorId: string | null, reason?: string) {
-    if (this.db) return this.transitionStatusDb(bookingId, action, actorType, actorId, reason);
-    return this.transitionStatusMemory(bookingId, action, actorType, actorId, reason);
+    const out: any = this.db
+      ? await this.transitionStatusDb(bookingId, action, actorType, actorId, reason)
+      : await this.transitionStatusMemory(bookingId, action, actorType, actorId, reason);
+    try {
+      const rec = out?.data;
+      if (rec?.status === 'COMPLETED') this.platform.settleReferralForBooking(rec.id, rec.customer?.phone || '', rec.status);
+    } catch { /* referral rewards must never break trip completion */ }
+    return out;
   }
 
   async listDrivers() {

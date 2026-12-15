@@ -3,9 +3,10 @@ import { BookingsController } from './bookings.controller';
 import { BookingsService } from './bookings.service';
 import { PricingModule } from '../pricing/pricing.module';
 import { PaymentsModule } from '../payments/payments.module';
+import { PlatformModule } from '../platform/platform.module';
 
 @Module({
-  imports: [PricingModule, PaymentsModule],
+  imports: [PricingModule, PaymentsModule, PlatformModule],
   controllers: [BookingsController],
   providers: [BookingsService],
   exports: [BookingsService],

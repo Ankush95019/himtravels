@@ -244,3 +244,44 @@ export function kycSummary(docs: KycDocument[] | undefined, nowIso: string) {
     canGoLive: verifiedCount === KYC_REQUIRED_DOCS.length && !checklist.some(isExpired),
   };
 }
+
+// ---------------------------------------------------------------------------
+// Referral rewards (Phase 4 growth)
+// ---------------------------------------------------------------------------
+
+/** Flat wallet credit paid to BOTH sides when the invited user's first trip completes. */
+export const REFERRAL_REWARD_PAISE = 25000; // ₹250
+
+export function normalizePhoneKey(phone: any): string {
+  const digits = String(phone ?? '').replace(/\D/g, '');
+  const last10 = digits.slice(-10);
+  return last10 ? `+91${last10}` : '';
+}
+
+/** Stable human-readable code per phone (demo-grade; collisions resolved by the service). */
+export function referralCodeForPhone(phone: string): string {
+  const key = normalizePhoneKey(phone) || String(phone || 'unknown');
+  let h = 5381;
+  for (let i = 0; i < key.length; i++) h = ((h * 33) ^ key.charCodeAt(i)) >>> 0;
+  return 'GC' + h.toString(36).toUpperCase().padStart(6, '0').slice(-6);
+}
+
+export interface ReferralAttribution {
+  code: string;
+  inviterPhone: string;
+  invitedPhone: string;
+  createdAt: string;
+  settledBookingId?: string;
+  settledAt?: string;
+}
+
+/** Pure settlement decision: first COMPLETED trip of the invited user pays out, exactly once. */
+export function evaluateReferralSettlement(input: {
+  bookingStatus: string;
+  attribution?: ReferralAttribution | null;
+}): { eligible: boolean; reason: string } {
+  if (!input.attribution) return { eligible: false, reason: 'No referral attribution for this customer' };
+  if (input.bookingStatus !== 'COMPLETED') return { eligible: false, reason: 'Booking not completed yet' };
+  if (input.attribution.settledBookingId) return { eligible: false, reason: 'Referral already settled' };
+  return { eligible: true, reason: 'ok' };
+}

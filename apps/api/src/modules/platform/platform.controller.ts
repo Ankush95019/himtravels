@@ -58,4 +58,10 @@ export class PlatformController {
   @Public() @Post('driver/kyc/:driverId/documents') async submitKyc(@Param('driverId') id: string, @Body() b: any, @Req() r: any) { const out = this.svc.submitDriverKyc(id, b); this.audit.record({ actorId: r.user?.sub, actorPhone: r.user?.phone, actorRole: r.user?.role, action: 'DRIVER_KYC_SUBMIT', resourceType: 'driver_kyc', resourceId: id, meta: { docType: b?.docType } }); return out; }
   @Roles('ADMIN', 'OPS') @Get('admin/driver-kyc') adminKycList() { return this.svc.listDriverKyc(); }
   @Roles('ADMIN', 'OPS') @Patch('admin/driver-kyc/:driverId/:docType') async reviewKyc(@Param('driverId') id: string, @Param('docType') docType: string, @Body() b: any, @Req() r: any) { const out = this.svc.reviewDriverKyc(id, docType, b); this.audit.record({ actorId: r.user?.sub, actorPhone: r.user?.phone, actorRole: r.user?.role, action: 'DRIVER_KYC_REVIEW', resourceType: 'driver_kyc', resourceId: `${id}:${docType}`, meta: b }); return out; }
+
+  // Referrals (Phase 4 growth)
+  @Public() @Post('referrals/code') referralCode(@Body() b: any) { return this.svc.getReferralCode(b?.phone); }
+  @Public() @Post('referrals/apply') applyReferral(@Body() b: any) { return this.svc.applyReferral(b?.phone, b?.code); }
+  @Public() @Get('referrals/:phone') referralStats(@Param('phone') p: string) { return this.svc.getReferralStats(p); }
+  @Roles('ADMIN', 'OPS') @Get('admin/referrals') adminReferrals() { return this.svc.listReferrals(); }
 }

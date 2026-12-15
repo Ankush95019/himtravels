@@ -1,6 +1,6 @@
 import { Injectable, BadRequestException, NotFoundException, Inject } from '@nestjs/common';
 import { randomUUID } from 'crypto';
-import { computeCancellationRefund, scoreDriversForDispatch, emptyLegPricing, seatSharingPerSeatPaise, tripOtpForBooking, canReviewBooking, compareRideOptions, matchReturnTrips, kycSummary, isKycDocType, type KycDocument, type KycDocType } from './platform.engine';
+import { computeCancellationRefund, scoreDriversForDispatch, emptyLegPricing, seatSharingPerSeatPaise, tripOtpForBooking, canReviewBooking, compareRideOptions, matchReturnTrips, kycSummary, isKycDocType, type KycDocument, type KycDocType, REFERRAL_REWARD_PAISE, normalizePhoneKey, referralCodeForPhone, evaluateReferralSettlement, type ReferralAttribution } from './platform.engine';
 import { NotificationsService } from '../notifications/notifications.service';
 
 /**
@@ -90,6 +90,8 @@ export class PlatformService {
   ];
   private tickets: any[] = [];
   private kyc = new Map<string, KycDocument[]>(seedDriverKyc());
+  private referralCodes = new Map<string, string>(); // code -> inviterPhone (normalized)
+  private referralAttributions = new Map<string, ReferralAttribution>(); // invitedPhone -> attribution
   private trips = new Map<string, TripState>();
   private wallet = new Map<string, number>();
   private claimedLegs = new Map<string, any>();
@@ -265,5 +267,88 @@ export class PlatformService {
   listDriverKyc() {
     const now = new Date().toISOString();
     return { data: [...this.kyc.keys()].map((driverId) => ({ driverId, ...kycSummary(this.kyc.get(driverId), now) })) };
+  }
+
+  // ---- Referrals (Phase 4 growth) ----
+  private ensureReferralCode(phoneKey: string): string {
+    for (const [code, owner] of this.referralCodes) if (owner === phoneKey) return code;
+    let code = referralCodeForPhone(phoneKey);
+    let n = 1;
+    while (this.referralCodes.has(code)) code = `${referralCodeForPhone(phoneKey)}${n++}`;
+    this.referralCodes.set(code, phoneKey);
+    return code;
+  }
+
+  getReferralCode(phone: string) {
+    const phoneKey = normalizePhoneKey(phone);
+    if (!phoneKey) throw new BadRequestException('A valid phone number is required');
+    const code = this.ensureReferralCode(phoneKey);
+    return {
+      data: {
+        phone: phoneKey,
+        code,
+        rewardPaise: REFERRAL_REWARD_PAISE,
+        shareText: `Join GiriCab hill taxis with my code ${code} — we both get ₹250 wallet credit after your first completed trip.`,
+      },
+    };
+  }
+
+  applyReferral(phone: string, code: string) {
+    const invitedPhone = normalizePhoneKey(phone);
+    if (!invitedPhone) throw new BadRequestException('A valid phone number is required');
+    const cleanCode = String(code || '').trim().toUpperCase();
+    const inviterPhone = this.referralCodes.get(cleanCode);
+    if (!inviterPhone) throw new BadRequestException('Invalid referral code');
+    if (inviterPhone === invitedPhone) throw new BadRequestException('You cannot use your own referral code');
+    if (this.referralAttributions.has(invitedPhone)) throw new BadRequestException('This number already has a referral attribution');
+    const attr: ReferralAttribution = { code: cleanCode, inviterPhone, invitedPhone, createdAt: new Date().toISOString() };
+    this.referralAttributions.set(invitedPhone, attr);
+    return { data: attr };
+  }
+
+  settleReferralForBooking(bookingId: string, customerPhone: string, bookingStatus: string) {
+    const invitedPhone = normalizePhoneKey(customerPhone);
+    const attr = this.referralAttributions.get(invitedPhone);
+    const decision = evaluateReferralSettlement({ bookingStatus, attribution: attr });
+    if (!decision.eligible) return { settled: false, reason: decision.reason };
+    attr!.settledBookingId = bookingId;
+    attr!.settledAt = new Date().toISOString();
+    this.creditWallet(attr!.inviterPhone, REFERRAL_REWARD_PAISE, 'referral_reward');
+    this.creditWallet(invitedPhone, REFERRAL_REWARD_PAISE, 'referral_welcome');
+    return { settled: true, inviterPhone: attr!.inviterPhone, invitedPhone, rewardPaise: REFERRAL_REWARD_PAISE };
+  }
+
+  getReferralStats(phone: string) {
+    const phoneKey = normalizePhoneKey(phone);
+    const code = phoneKey ? this.ensureReferralCode(phoneKey) : '';
+    const mine = [...this.referralAttributions.values()].filter((a) => a.inviterPhone === phoneKey);
+    const settled = mine.filter((a) => a.settledBookingId);
+    return {
+      data: {
+        phone: phoneKey,
+        code,
+        rewardPaise: REFERRAL_REWARD_PAISE,
+        invitedCount: mine.length,
+        settledCount: settled.length,
+        pendingCount: mine.length - settled.length,
+        earnedPaise: settled.length * REFERRAL_REWARD_PAISE,
+        myAttribution: this.referralAttributions.get(phoneKey) || null,
+        attributions: mine,
+      },
+    };
+  }
+
+  listReferrals() {
+    const all = [...this.referralAttributions.values()];
+    const settled = all.filter((a) => a.settledBookingId);
+    return {
+      data: {
+        codesIssued: this.referralCodes.size,
+        attributions: all.length,
+        settled: settled.length,
+        rewardsPaidPaise: settled.length * REFERRAL_REWARD_PAISE * 2,
+        items: all,
+      },
+    };
   }
 }
