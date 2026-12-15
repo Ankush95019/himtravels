@@ -2,6 +2,8 @@
 
 import { Star, Quote } from 'lucide-react';
 import { Reveal, Stagger, StaggerItem } from '@/components/ui/Reveal';
+import { TiltCard } from '@/components/ui/TiltCard';
+import { motion } from 'framer-motion';
 
 const testimonials = [
   {
@@ -50,11 +52,21 @@ export function Testimonials() {
         <Stagger className="mt-10 grid gap-5 lg:grid-cols-3">
           {testimonials.map((t) => (
             <StaggerItem key={t.name + t.route} className="h-full">
-              <div className="card group flex h-full flex-col p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-lift hover:border-brand-200/70">
+              <TiltCard className="h-full rounded-2xl" maxTilt={4}>
+              <div className="card group flex h-full flex-col p-6 transition-all duration-300 hover:shadow-lift hover:border-brand-200/70">
                 <div className="flex items-center justify-between gap-4">
                   <div className="flex items-center gap-1 text-saffron-400">
                     {Array.from({ length: t.rating }).map((_, i) => (
-                      <Star key={i} className="h-4 w-4 fill-current" />
+                      <motion.span
+                        key={i}
+                        initial={{ scale: 0.3, rotate: -40, opacity: 0 }}
+                        whileInView={{ scale: 1, rotate: 0, opacity: 1 }}
+                        viewport={{ once: true, margin: '-40px' }}
+                        transition={{ type: 'spring', stiffness: 380, damping: 17, delay: 0.15 + i * 0.09 }}
+                        className="inline-flex"
+                      >
+                        <Star className="h-4 w-4 fill-current" />
+                      </motion.span>
                     ))}
                   </div>
                   <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-50 text-brand-300 transition-colors group-hover:bg-brand-100 group-hover:text-brand-500">
@@ -75,6 +87,7 @@ export function Testimonials() {
                   <span className="rounded-full bg-brand-50 px-2.5 py-1 text-[10px] font-medium text-brand-700 ring-1 ring-brand-100">{t.tag}</span>
                 </div>
               </div>
+              </TiltCard>
             </StaggerItem>
           ))}
         </Stagger>

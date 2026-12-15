@@ -2,6 +2,8 @@
 
 import { Search, CarFront, PhoneCall, MapPinned } from 'lucide-react';
 import { Reveal, Stagger, StaggerItem } from '@/components/ui/Reveal';
+import { TiltCard } from '@/components/ui/TiltCard';
+import { motion } from 'framer-motion';
 
 const steps = [
   {
@@ -51,14 +53,24 @@ export function HowItWorks() {
         </Reveal>
 
         <div className="relative mt-12">
-          <div className="absolute top-12 left-[10%] hidden h-px w-[80%] bg-gradient-to-r from-transparent via-brand-200 to-transparent lg:block" aria-hidden="true" />
+          <motion.div
+            className="absolute top-12 left-[10%] hidden h-[3px] w-[80%] origin-left rounded-full bg-gradient-to-r from-brand-300 via-saffron-300 to-brand-300 lg:block"
+            initial={{ scaleX: 0 }}
+            whileInView={{ scaleX: 1 }}
+            viewport={{ once: true, margin: '-80px' }}
+            transition={{ duration: 1.3, ease: [0.22, 1, 0.36, 1] }}
+            aria-hidden="true"
+          >
+            <span className="animate-travel-x absolute top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full bg-saffron-400 shadow-[0_0_14px_rgba(242,169,59,0.95)] ring-2 ring-white" />
+          </motion.div>
           <Stagger className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {steps.map((step, i) => (
-              <StaggerItem key={step.num} className="relative">
-                <div className="card group relative h-full p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-lift hover:border-brand-200/80">
+              <StaggerItem key={step.num} className="relative h-full">
+                <TiltCard className="h-full rounded-2xl" maxTilt={5}>
+                <div className="card group relative h-full p-6 transition-all duration-300 hover:shadow-lift hover:border-brand-200/80">
                   <div className="flex items-start justify-between gap-4">
                     <div className="relative">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-600 text-white shadow-soft transition-transform duration-300 group-hover:scale-110 group-hover:rotate-[-3deg]">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-glow-brand transition-transform duration-300 group-hover:scale-110 group-hover:rotate-[-3deg]">
                         <step.icon className="h-5 w-5" />
                       </div>
                       <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-saffron-400 text-[9px] font-bold text-white shadow-sm ring-2 ring-white">
@@ -70,6 +82,7 @@ export function HowItWorks() {
                   <h3 className="mt-5 text-lg font-semibold text-ink-950">{step.title}</h3>
                   <p className="mt-2 text-sm leading-6 text-[#5F716B]">{step.description}</p>
                 </div>
+                </TiltCard>
               </StaggerItem>
             ))}
           </Stagger>

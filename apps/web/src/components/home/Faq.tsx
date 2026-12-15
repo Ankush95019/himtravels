@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ChevronDown, Phone } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Reveal, Stagger, StaggerItem } from '@/components/ui/Reveal';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 
 const faqs = [
   {
@@ -42,6 +43,7 @@ const faqs = [
 
 export function Faq() {
   const [open, setOpen] = useState<number | null>(0);
+  const reduce = useReducedMotion();
 
   return (
     <section className="section-pad relative overflow-hidden bg-white">
@@ -77,7 +79,7 @@ export function Faq() {
                 const isOpen = open === i;
                 return (
                   <StaggerItem key={faq.q}>
-                    <div className={cn('rounded-2xl border bg-white transition-all duration-200', isOpen ? 'border-brand-200 shadow-soft' : 'border-[#E6E2DA] hover:border-brand-100')}>
+                    <div className={cn('rounded-2xl border bg-white transition-all duration-200', isOpen ? 'border-brand-200 shadow-lift' : 'border-[#E6E2DA] hover:border-brand-200 hover:shadow-soft')}>
                       <button
                         type="button"
                         className="flex w-full items-start justify-between gap-4 px-5 py-4 text-left"
@@ -89,13 +91,22 @@ export function Faq() {
                           <ChevronDown className="h-4 w-4" />
                         </span>
                       </button>
-                      <div className={cn('grid transition-all duration-300 ease-out', isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}>
-                        <div className="overflow-hidden">
-                          <div className="px-5 pb-5">
-                            <p className="text-sm leading-7 text-[#5F716B]">{faq.a}</p>
-                          </div>
-                        </div>
-                      </div>
+                      <AnimatePresence initial={false}>
+                        {isOpen && (
+                          <motion.div
+                            key="content"
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: 'auto', opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{ duration: reduce ? 0.01 : 0.38, ease: [0.22, 1, 0.36, 1] }}
+                            className="overflow-hidden"
+                          >
+                            <div className="px-5 pb-5">
+                              <p className="text-sm leading-7 text-[#5F716B]">{faq.a}</p>
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </div>
                   </StaggerItem>
                 );

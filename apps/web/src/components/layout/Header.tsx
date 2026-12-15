@@ -1,27 +1,33 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
-import { Menu, X, Phone, MapPin, ChevronRight, Moon, Sun, Globe } from 'lucide-react';
+import { usePathname } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import {
+  Phone, MapPin, ChevronRight, Moon, Sun, Globe,
+  Route as RouteIcon, BadgePercent, CloudSun, Users, HeartPulse, TicketCheck, LifeBuoy,
+} from 'lucide-react';
 import { useLang, type Lang } from '@/lib/i18n';
-import { useEffect } from 'react';
 import { cn } from '@/lib/utils';
-import { motion, useScroll, useSpring } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring, type Variants } from 'framer-motion';
 import { api } from '@/lib/api';
 
-const navLinks: { href: string; key: string; flag?: string }[] = [
-  { href: '/routes', key: 'routes' },
-  { href: '/empty-leg-deals', key: 'deals', flag: 'empty_leg_deals' },
-  { href: '/road-status', key: 'road' },
-  { href: '/seat-sharing', key: 'seats', flag: 'seat_sharing' },
-  { href: '/care-ride', key: 'care', flag: 'care_ride' },
-  { href: '/my-bookings', key: 'bookings' },
-  { href: '/support', key: 'support' },
+const navLinks: { href: string; key: string; flag?: string; icon: typeof RouteIcon; tone: string }[] = [
+  { href: '/routes', key: 'routes', icon: RouteIcon, tone: 'bg-gradient-to-br from-brand-100 to-brand-200/70 text-brand-700 ring-brand-200' },
+  { href: '/empty-leg-deals', key: 'deals', flag: 'empty_leg_deals', icon: BadgePercent, tone: 'bg-gradient-to-br from-saffron-100 to-saffron-200/70 text-saffron-700 ring-saffron-200' },
+  { href: '/road-status', key: 'road', icon: CloudSun, tone: 'bg-gradient-to-br from-sky-100 to-sky-200/70 text-sky-700 ring-sky-200' },
+  { href: '/seat-sharing', key: 'seats', flag: 'seat_sharing', icon: Users, tone: 'bg-gradient-to-br from-violet-100 to-violet-200/70 text-violet-700 ring-violet-200' },
+  { href: '/care-ride', key: 'care', flag: 'care_ride', icon: HeartPulse, tone: 'bg-gradient-to-br from-rose-100 to-rose-200/70 text-rose-600 ring-rose-200' },
+  { href: '/my-bookings', key: 'bookings', icon: TicketCheck, tone: 'bg-gradient-to-br from-emerald-100 to-emerald-200/70 text-emerald-700 ring-emerald-200' },
+  { href: '/support', key: 'support', icon: LifeBuoy, tone: 'bg-gradient-to-br from-amber-100 to-amber-200/70 text-amber-700 ring-amber-200' },
 ];
 
 export function Header() {
   const [open, setOpen] = useState(false);
   const [flags, setFlags] = useState<Record<string, boolean> | null>(null);
+  const pathname = usePathname() || '';
+  const reduce = useReducedMotion();
+
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -32,32 +38,71 @@ export function Header() {
     })();
     return () => { alive = false; };
   }, []);
+
   const visibleLinks = navLinks.filter((l) => !l.flag || flags === null || flags[l.flag] !== false);
+  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+
   const { scrollYProgress } = useScroll();
   const progress = useSpring(scrollYProgress, { stiffness: 120, damping: 26, mass: 0.35 });
   const { lang, setLang, t } = useLang();
   const [dark, setDark] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+
   useEffect(() => { const v = localStorage.getItem('giricab_theme') === 'dark'; setDark(v); document.documentElement.classList.toggle('dark', v); }, []);
   const toggleDark = () => { const v = !dark; setDark(v); document.documentElement.classList.toggle('dark', v); try { localStorage.setItem('giricab_theme', v ? 'dark' : 'light'); } catch {} };
 
+  // Close mobile menu on navigation, Escape, or when viewport reaches desktop.
+  useEffect(() => { setOpen(false); }, [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    const onResize = () => { if (window.innerWidth >= 1024) setOpen(false); };
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('resize', onResize);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', onResize);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [open]);
+
+  const panelList: Variants = {
+    hidden: {},
+    show: { transition: { staggerChildren: reduce ? 0 : 0.055, delayChildren: 0.07 } },
+    exit: { transition: { staggerChildren: 0.02, staggerDirection: -1 } },
+  };
+  const panelItem: Variants = {
+    hidden: { opacity: 0, x: reduce ? 0 : -22 },
+    show: { opacity: 1, x: 0, transition: { type: 'spring', stiffness: 340, damping: 30 } },
+    exit: { opacity: 0, x: -10, transition: { duration: 0.12 } },
+  };
+
   return (
-    <header className={`sticky top-0 z-50 border-b border-[#E8E3DA]/80 bg-[#FCFAF7]/90 backdrop-blur-xl transition-shadow duration-300 ${scrolled ? 'shadow-[0_10px_36px_rgba(18,40,32,0.10)]' : ''}`}>
+    <header className={cn(
+      'sticky top-0 z-50 border-b border-[#E8E3DA]/80 bg-[#FCFAF7]/90 backdrop-blur-xl transition-shadow duration-300',
+      scrolled && 'shadow-[0_10px_36px_rgba(18,40,32,0.10)]',
+    )}>
       <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-brand-600 via-saffron-400 to-coral-400" />
       <motion.div
         aria-hidden="true"
         className="absolute inset-x-0 bottom-0 h-[2px] origin-left bg-gradient-to-r from-brand-500 via-saffron-400 to-coral-400"
         style={{ scaleX: progress }}
       />
-      <div className="container-page flex h-[72px] items-center justify-between gap-4">
+      <div className={cn(
+        'container-page flex items-center justify-between gap-4 transition-[height] duration-300 ease-out',
+        scrolled ? 'h-16' : 'h-[72px]',
+      )}>
         <Link href="/" className="group flex items-center gap-2.5" aria-label="GiriCab home">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 text-white shadow-sm transition-transform group-hover:scale-[1.02]">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-soft transition-all duration-300 group-hover:-rotate-3 group-hover:scale-105 group-hover:shadow-glow-brand">
             <MountainLogo />
           </div>
           <div className="flex flex-col leading-none">
@@ -71,83 +116,193 @@ export function Header() {
         </Link>
 
         <nav className="hidden items-center gap-1 lg:flex" aria-label="Primary">
-          {visibleLinks.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className="rounded-lg px-3.5 py-2 text-sm font-medium text-[#4D5F59] transition-colors hover:bg-brand-50 hover:text-brand-700"
-            >
-              {t(link.key)}
-            </Link>
-          ))}
+          {visibleLinks.map((link) => {
+            const active = isActive(link.href);
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                aria-current={active ? 'page' : undefined}
+                className={cn(
+                  'nav-link rounded-lg px-3.5 py-2 text-sm font-medium transition-all duration-200 hover:bg-brand-50',
+                  active ? 'text-brand-700' : 'text-[#4D5F59] hover:text-brand-700',
+                )}
+              >
+                {t(link.key)}
+                {active && (
+                  <motion.span
+                    layoutId="nav-active-underline"
+                    aria-hidden="true"
+                    className="absolute inset-x-3.5 bottom-[5px] h-[2px] rounded-full bg-gradient-to-r from-brand-500 to-saffron-400"
+                    transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                  />
+                )}
+              </Link>
+            );
+          })}
         </nav>
 
         <div className="hidden items-center gap-3 lg:flex">
           <label className="sr-only" htmlFor="lang-select">Language</label>
           <Globe className="h-4 w-4 text-[#6B7C76]" aria-hidden />
-          <select id="lang-select" aria-label="Language" value={lang} onChange={(e) => setLang(e.target.value as Lang)} className="rounded-lg border border-[#E8E3DA] bg-white px-2 py-1.5 text-sm">
+          <select id="lang-select" aria-label="Language" value={lang} onChange={(e) => setLang(e.target.value as Lang)} className="rounded-lg border border-[#E8E3DA] bg-white px-2 py-1.5 text-sm transition-colors hover:border-brand-300 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100">
             <option value="en">EN</option><option value="hi">हिंदी</option><option value="pa">ਪੰਜਾਬੀ</option>
           </select>
-          <button type="button" onClick={toggleDark} aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E8E3DA] bg-white text-[#4D5F59] hover:text-brand-700">{dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}</button>
+          <motion.button
+            type="button"
+            onClick={toggleDark}
+            whileTap={{ scale: 0.9 }}
+            aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E8E3DA] bg-white text-[#4D5F59] transition-colors hover:border-brand-300 hover:text-brand-700"
+          >
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span
+                key={dark ? 'sun' : 'moon'}
+                initial={{ rotate: reduce ? 0 : -70, opacity: 0, scale: 0.5 }}
+                animate={{ rotate: 0, opacity: 1, scale: 1 }}
+                exit={{ rotate: reduce ? 0 : 70, opacity: 0, scale: 0.5 }}
+                transition={{ type: 'spring', stiffness: 320, damping: 22 }}
+                className="flex"
+              >
+                {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              </motion.span>
+            </AnimatePresence>
+          </motion.button>
           <a
             href="tel:+919800000000"
-            className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-medium text-[#4D5F59] transition-colors hover:text-brand-700"
+            className="group flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-medium text-[#4D5F59] transition-colors hover:text-brand-700"
           >
-            <Phone className="h-4 w-4 text-brand-600" />
+            <Phone className="h-4 w-4 text-brand-600 transition-transform duration-300 group-hover:-rotate-12 group-hover:scale-110" aria-hidden />
             <span className="hidden xl:inline">+91 98000 00000</span>
           </a>
           <Link href="/search" className="btn-primary">
-            <MapPin className="h-4 w-4" />
+            <MapPin className="h-4 w-4" aria-hidden />
             {t('book')}
           </Link>
         </div>
 
-        <button
+        {/* Animated hamburger: three lines morph into an X */}
+        <motion.button
           type="button"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#D8D3C9] bg-white text-ink-900 lg:hidden"
+          whileTap={{ scale: 0.92 }}
+          className={cn(
+            'inline-flex h-10 w-10 items-center justify-center rounded-xl border shadow-sm transition-all duration-300 lg:hidden',
+            open
+              ? 'border-brand-600 bg-brand-600 text-white shadow-glow-brand'
+              : 'border-[#D8D3C9] bg-white text-ink-900 hover:border-brand-300 hover:text-brand-700',
+          )}
           aria-label={open ? 'Close menu' : 'Open menu'}
           aria-expanded={open}
+          aria-controls="mobile-menu"
           onClick={() => setOpen((v) => !v)}
         >
-          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
+          <span className="relative block h-5 w-5" aria-hidden="true">
+            <span className={cn(
+              'absolute left-0 h-[2px] w-5 rounded-full bg-current transition-all duration-300 ease-out',
+              open ? 'top-[9px] rotate-45' : 'top-[3px]',
+            )} />
+            <span className={cn(
+              'absolute left-0 top-[9px] h-[2px] w-5 rounded-full bg-current transition-all duration-300 ease-out',
+              open ? '-translate-x-2 scale-x-0 opacity-0' : 'opacity-100',
+            )} />
+            <span className={cn(
+              'absolute left-0 h-[2px] w-5 rounded-full bg-current transition-all duration-300 ease-out',
+              open ? 'top-[9px] -rotate-45' : 'top-[15px]',
+            )} />
+          </span>
+        </motion.button>
       </div>
 
-      {/* Mobile menu */}
-      <div
-        className={cn(
-          'border-t border-[#E6E2DA] bg-[#FBFAF7] lg:hidden',
-          open ? 'block' : 'hidden'
+      {/* Mobile menu: spring height + staggered links */}
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            id="mobile-menu"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: reduce ? 0.01 : 0.38, ease: [0.22, 1, 0.36, 1] }}
+            className="overflow-hidden border-t border-[#E6E2DA] bg-gradient-to-b from-[#FFF9F1] to-[#FBFAF7] shadow-[0_24px_50px_rgba(18,40,32,0.12)] lg:hidden"
+          >
+            <motion.nav
+              className="container-page flex max-h-[calc(100dvh-72px)] flex-col gap-1 overflow-y-auto py-4"
+              aria-label="Mobile"
+              variants={panelList}
+              initial="hidden"
+              animate="show"
+              exit="exit"
+            >
+              {visibleLinks.map((link) => {
+                const active = isActive(link.href);
+                const Icon = link.icon;
+                return (
+                  <motion.div key={link.href} variants={panelItem}>
+                    <Link
+                      href={link.href}
+                      aria-current={active ? 'page' : undefined}
+                      onClick={() => setOpen(false)}
+                      className={cn(
+                        'group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 active:scale-[0.98]',
+                        active
+                          ? 'bg-brand-50 text-brand-800 ring-1 ring-brand-200'
+                          : 'text-[#3E4F4A] hover:bg-brand-50 hover:text-brand-700',
+                      )}
+                    >
+                      <span className={cn(
+                        'flex h-10 w-10 flex-none items-center justify-center rounded-xl ring-1 transition-transform duration-300 group-hover:-rotate-3 group-hover:scale-110',
+                        link.tone,
+                      )}>
+                        <Icon className="h-5 w-5" aria-hidden />
+                      </span>
+                      <span className="flex-1">{t(link.key)}</span>
+                      <ChevronRight className="h-4 w-4 text-[#A0ACA8] transition-all duration-300 group-hover:translate-x-1 group-hover:text-brand-600" aria-hidden />
+                    </Link>
+                  </motion.div>
+                );
+              })}
+
+              <motion.div variants={panelItem} className="mt-3 border-t border-[#E6E2DA] pt-4">
+                <div className="flex items-center justify-between gap-3 px-1 pb-4">
+                  <div className="flex items-center gap-2">
+                    <Globe className="h-4 w-4 text-[#6B7C76]" aria-hidden />
+                    <label className="sr-only" htmlFor="lang-select-mobile">Language</label>
+                    <select
+                      id="lang-select-mobile"
+                      aria-label="Language"
+                      value={lang}
+                      onChange={(e) => setLang(e.target.value as Lang)}
+                      className="rounded-lg border border-[#E8E3DA] bg-white px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100"
+                    >
+                      <option value="en">EN</option><option value="hi">हिंदी</option><option value="pa">ਪੰਜਾਬੀ</option>
+                    </select>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={toggleDark}
+                    aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+                    className="flex h-9 items-center gap-2 rounded-lg border border-[#E8E3DA] bg-white px-3 text-sm font-medium text-[#4D5F59] transition-all hover:border-brand-300 hover:text-brand-700 active:scale-95"
+                  >
+                    {dark ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
+                    {dark ? 'Light' : 'Dark'}
+                  </button>
+                </div>
+                <a
+                  href="tel:+919800000000"
+                  className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-[#3E4F4A] transition-colors hover:text-brand-700"
+                >
+                  <Phone className="h-4 w-4 text-brand-600" aria-hidden />
+                  +91 98000 00000
+                  <span className="ml-1 text-xs text-[#7A8783]">(24x7 support)</span>
+                </a>
+                <Link href="/search" onClick={() => setOpen(false)} className="btn-primary mt-2 w-full justify-center">
+                  <MapPin className="h-4 w-4" aria-hidden />
+                  Book a cab
+                </Link>
+              </motion.div>
+            </motion.nav>
+          </motion.div>
         )}
-      >
-        <nav className="container-page flex flex-col gap-1 py-4" aria-label="Mobile">
-          {visibleLinks.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              onClick={() => setOpen(false)}
-              className="flex items-center justify-between rounded-lg px-3 py-3 text-sm font-medium text-[#3E4F4A] hover:bg-brand-50 hover:text-brand-700"
-            >
-              {t(link.key)}
-              <ChevronRight className="h-4 w-4 text-[#A0ACA8]" />
-            </Link>
-          ))}
-          <div className="mt-3 flex flex-col gap-2 border-t border-[#E6E2DA] pt-4">
-            <a
-              href="tel:+919800000000"
-              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-[#3E4F4A]"
-            >
-              <Phone className="h-4 w-4 text-brand-600" />
-              +91 98000 00000
-              <span className="ml-1 text-xs text-[#7A8783]">(24x7 support)</span>
-            </a>
-            <Link href="/search" onClick={() => setOpen(false)} className="btn-primary w-full justify-center">
-              <MapPin className="h-4 w-4" />
-              Book a cab
-            </Link>
-          </div>
-        </nav>
-      </div>
+      </AnimatePresence>
     </header>
   );
 }
