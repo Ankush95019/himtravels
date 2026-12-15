@@ -1,3 +1,5 @@
+'use client';
+
 /**
  * RouteArtwork — layered scenic SVG used on popular-route cards.
  * Deterministic per-route variation (ridges, sun position) seeded from
@@ -5,6 +7,8 @@
  * Motion (cloud drift, road dashes, cab bob) lives in globals.css
  * under .art-* and respects prefers-reduced-motion.
  */
+
+import { useEffect, useRef } from 'react';
 
 function hashSeed(s: string): number {
   let h = 2166136261;
@@ -51,6 +55,12 @@ function Pine({ x, y, s = 1, tone = '#2F5D47' }: { x: number; y: number; s?: num
 }
 
 export function RouteArtwork({ from, to }: { from: string; to: string }) {
+  const svgRef = useRef<SVGSVGElement>(null);
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      svgRef.current?.pauseAnimations();
+    }
+  }, []);
   const seed = hashSeed(`${from}->${to}`);
   const r = rand(seed + 7);
   const far = ridge(seed, 118, 55);
@@ -59,6 +69,7 @@ export function RouteArtwork({ from, to }: { from: string; to: string }) {
   const sunX = 60 + r() * 280;
   const sunY = 34 + r() * 22;
   const gid = `ra-${(seed % 99999).toString(36)}`;
+  const cabBegin = `-${((seed % 110) / 10).toFixed(1)}s`;
 
   const pines: { x: number; y: number; s: number; tone: string }[] = [
     { x: 26 + r() * 60, y: 168, s: 1.5, tone: '#2F5D47' },
@@ -70,7 +81,7 @@ export function RouteArtwork({ from, to }: { from: string; to: string }) {
 
   return (
     <div className="absolute inset-0 overflow-hidden transition-transform duration-700 ease-out group-hover:scale-[1.05]">
-      <svg className="absolute inset-0 h-full w-full" viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <svg ref={svgRef} className="absolute inset-0 h-full w-full" viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <defs>
           <linearGradient id={`${gid}-sky`} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#FFE9C4" />
@@ -104,11 +115,24 @@ export function RouteArtwork({ from, to }: { from: string; to: string }) {
           <ellipse cx="344" cy="51" rx="20" ry="8" fill="#fff" />
         </g>
 
-        {/* Birds */}
-        <g stroke="#33544A" strokeWidth="1.6" fill="none" strokeLinecap="round" opacity="0.55">
-          <path d="M150 44 q5 -5 10 0 q5 -5 10 0" />
-          <path d="M176 54 q4 -4 8 0 q4 -4 8 0" />
-        </g>
+        {/* Birds flying across the sky — SMIL translate + wing-flap path morph */}
+        {[
+          { y1: 40, y2: 30, dur: '26s', begin: '-6s', scale: 1, opacity: 0.6 },
+          { y1: 60, y2: 68, dur: '33s', begin: '-19s', scale: 0.78, opacity: 0.5 },
+          { y1: 24, y2: 18, dur: '39s', begin: '-27s', scale: 0.58, opacity: 0.42 },
+        ].map((b, i) => (
+          <g key={i} opacity={b.opacity}>
+            <animateTransform attributeName="transform" type="translate" from={`-34 ${b.y1}`} to={`434 ${b.y2}`} dur={b.dur} begin={b.begin} repeatCount="indefinite" />
+            <g transform={`scale(${b.scale})`}>
+              <g>
+                <animateTransform attributeName="transform" type="translate" values="0 0;0 -3;0 0" dur="1.7s" begin={`${i * -0.4}s`} repeatCount="indefinite" />
+                <path d="M0 0 Q4 -5 8 0 Q12 -5 16 0" stroke="#33544A" strokeWidth="1.7" fill="none" strokeLinecap="round">
+                  <animate attributeName="d" dur="0.55s" begin={`${i * -0.18}s`} repeatCount="indefinite" values="M0 0 Q4 -5 8 0 Q12 -5 16 0;M0 0 Q4 3.5 8 0 Q12 3.5 16 0;M0 0 Q4 -5 8 0 Q12 -5 16 0" />
+                </path>
+              </g>
+            </g>
+          </g>
+        ))}
 
         {/* Far ridge + snow caps */}
         <g className="art-layer-far">
@@ -130,18 +154,21 @@ export function RouteArtwork({ from, to }: { from: string; to: string }) {
         <path d="M-6 196 C90 176 150 186 214 168 C278 150 336 158 406 140" fill="none" stroke="#EDF1EA" strokeWidth="12" strokeLinecap="round" />
         <path className="art-road-dashes" d="M-6 196 C90 176 150 186 214 168 C278 150 336 158 406 140" fill="none" stroke="#F2A93B" strokeWidth="2.4" strokeDasharray="9 8" strokeLinecap="round" />
 
-        {/* Cab on the road */}
-        <g transform="translate(196 166)"><g className="art-cab">
-          <ellipse cx="14" cy="13" rx="17" ry="3" fill="rgba(10,30,20,0.25)" />
-          <rect x="-2" y="0" width="32" height="10" rx="3.5" fill="#144535" />
-          <rect x="6" y="-6" width="16" height="8" rx="3" fill="#1E6A50" />
-          <rect x="8" y="-4.5" width="12" height="4.5" rx="1.5" fill="#BFE3F2" opacity="0.9" />
-          <rect x="11" y="-9" width="6" height="3.4" rx="1" fill="#F2A93B" />
-          <circle cx="5" cy="10.5" r="3.4" fill="#22302A" />
-          <circle cx="23" cy="10.5" r="3.4" fill="#22302A" />
-          <circle cx="5" cy="10.5" r="1.4" fill="#C8D4CE" />
-          <circle cx="23" cy="10.5" r="1.4" fill="#C8D4CE" />
-        </g></g>
+        {/* Cab driving the winding road (SMIL motion path, loops with a seeded offset) */}
+        <g>
+          <animateMotion dur="12s" begin={cabBegin} repeatCount="indefinite" rotate="auto" path="M-6 196 C90 176 150 186 214 168 C278 150 336 158 406 140" />
+          <g transform="translate(-15 -13)">
+            <g className="art-cab">
+              <ellipse cx="15" cy="14.5" rx="18" ry="3" fill="rgba(10,30,20,0.25)" />
+              <rect x="0" y="1" width="30" height="9" rx="3.5" fill="#144535" />
+              <rect x="7" y="-5" width="15" height="7.5" rx="3" fill="#1E6A50" />
+              <rect x="9" y="-3.6" width="11" height="4.2" rx="1.5" fill="#BFE3F2" opacity="0.9" />
+              <rect x="12" y="-8" width="6" height="3.2" rx="1" fill="#F2A93B" />
+              <g transform="translate(6.5 10.5)"><g className="art-wheel"><circle r="3.4" fill="#22302A" /><path d="M-2.4 0H2.4M0 -2.4V2.4" stroke="#C8D4CE" strokeWidth="1.3" /><circle r="1.1" fill="#C8D4CE" /></g></g>
+              <g transform="translate(23.5 10.5)"><g className="art-wheel"><circle r="3.4" fill="#22302A" /><path d="M-2.4 0H2.4M0 -2.4V2.4" stroke="#C8D4CE" strokeWidth="1.3" /><circle r="1.1" fill="#C8D4CE" /></g></g>
+            </g>
+          </g>
+        </g>
 
         {/* Pines */}
         {pines.map((p, i) => (

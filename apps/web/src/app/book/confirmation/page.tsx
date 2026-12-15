@@ -18,7 +18,7 @@ function ConfirmationContent() {
   const [liveBooking, setLiveBooking] = useState<any | null>(null);
   const [liveError, setLiveError] = useState<string | null>(null);
 
-  const localBooking = bookings.find((b) => b.id === id) || bookings[0];
+  const localBooking = id ? bookings.find((b) => b.id === id) : undefined;
 
   // Fetch live booking from API (so driver assignment / status updates show up)
   useEffect(() => {

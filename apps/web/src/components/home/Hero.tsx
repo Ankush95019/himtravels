@@ -1,9 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { Shield, Clock, Mountain, Star, CheckCircle2, ArrowRight, Sparkles, MapPin, ShieldCheck, Snowflake } from 'lucide-react';
+import { Shield, Clock, Mountain, Star, CheckCircle2, ArrowRight, Sparkles, ShieldCheck, Snowflake } from 'lucide-react';
 import { formatPaise } from '@/lib/utils';
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
 import { SearchWidget } from '@/components/search/SearchWidget';
 import { HeroScene } from '@/components/home/HeroScene';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
@@ -16,6 +16,9 @@ const trustPoints = [
 
 export function Hero() {
   const reduce = useReducedMotion();
+  const { scrollY } = useScroll();
+  const yArt = useTransform(scrollY, [0, 700], [0, 54]);
+  const oArt = useTransform(scrollY, [0, 700], [1, 0.5]);
   const fade = (delay: number) =>
     reduce
       ? {}
@@ -28,7 +31,7 @@ export function Hero() {
   return (
     <section className="relative overflow-hidden bg-hero-gradient">
       {/* Static fallback landscape (always rendered; 3D fades over it when capable) */}
-      <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+      <motion.div style={reduce ? undefined : { y: yArt, opacity: oArt }} className="pointer-events-none absolute inset-0" aria-hidden="true">
         <div className="absolute -top-24 right-[-10%] h-[420px] w-[420px] rounded-full bg-saffron-200/40 blur-3xl" />
         <div className="absolute top-20 left-[10%] h-[260px] w-[260px] rounded-full bg-brand-200/40 blur-3xl" />
         <svg className="absolute bottom-0 left-0 h-[55%] w-full text-brand-800/[0.07] sm:h-[60%]" viewBox="0 0 1440 520" preserveAspectRatio="none" fill="currentColor">
@@ -61,84 +64,14 @@ export function Hero() {
         <div className="absolute bottom-[100px] left-[10%] hidden text-brand-700/15 lg:block"><PineTree className="h-14 w-9" /></div>
         <div className="absolute right-[8%] bottom-[110px] hidden text-brand-700/15 xl:block"><PineTree className="h-24 w-14" /></div>
         <div className="absolute right-[12%] bottom-[100px] hidden text-brand-700/10 xl:block"><PineTree className="h-16 w-10" /></div>
-      </div>
+      </motion.div>
 
       {/* 3D scene layer (lazy, capability-gated, non-blocking). Static SVG remains the fallback. */}
       <div className="pointer-events-none absolute inset-0" aria-hidden="true">
         <HeroScene />
       </div>
 
-      {/* Floating proof cards — live-feeling, eye-catching, booking-focused (decorative) */}
-      <div className="pointer-events-none absolute inset-0 z-10" aria-hidden="true">
-        {/* Price-lock fare card */}
-        <div className="absolute right-[3%] top-[74px] hidden w-64 rotate-2 xl:block">
-          <div className="card-glass card-3d animate-float-slow p-4" style={{ animationDuration: '7s' }}>
-            <div className="flex items-center justify-between">
-              <span className="rounded-full bg-saffron-400 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-ink-950">Live fare</span>
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
-                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
-              </span>
-            </div>
-            <p className="mt-2.5 text-sm font-semibold text-ink-950">Chandigarh → Shimla</p>
-            <p className="mt-0.5 flex items-baseline gap-2">
-              <span className="font-display text-2xl font-bold text-brand-700">{formatPaise(499900)}</span>
-              <span className="text-sm text-[#7A8783] line-through">{formatPaise(640000)}</span>
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-[#5A6A66]">All-inclusive — toll, tax &amp; driver stay included. Locked at booking.</p>
-            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-brand-100 dark:bg-white/10">
-              <motion.div
-                className="h-full rounded-full bg-gradient-to-r from-brand-500 to-saffron-400"
-                initial={{ width: '0%' }}
-                animate={{ width: '100%' }}
-                transition={{ duration: 2.2, delay: 1.1, ease: [0.22, 1, 0.36, 1] }}
-              />
-            </div>
-            <p className="mt-1.5 text-[11px] font-semibold text-brand-700">Price-locked till pickup</p>
-          </div>
-        </div>
-
-        {/* Driver nearby card */}
-        <div className="absolute left-[2%] top-[248px] hidden -rotate-2 lg:block" style={{ width: 248 }}>
-          <div className="card-glass card-3d animate-float-slow p-3.5" style={{ animationDuration: '8s', animationDelay: '0.8s' }}>
-            <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-sm font-bold text-white shadow-soft">RT</span>
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-ink-950">Ramesh Thakur</p>
-                <p className="flex items-center gap-1 text-xs text-[#5A6A66]">
-                  <Star className="h-3.5 w-3.5 fill-saffron-400 text-saffron-400" aria-hidden /> 4.9 · 620+ trips
-                </p>
-              </div>
-            </div>
-            <p className="mt-2.5 text-xs text-[#5A6A66]">Maruti Dzire · <span className="font-mono font-semibold text-ink-900">HP 02 A 4521</span></p>
-            <p className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" /> Available near you
-            </p>
-          </div>
-        </div>
-
-        {/* Snow-ready chip */}
-        <div className="absolute bottom-[190px] left-[4%] hidden xl:block">
-          <div className="card-glass card-3d animate-float-slow inline-flex items-center gap-2 rounded-full py-2 pl-3 pr-4" style={{ animationDuration: '6.5s', animationDelay: '1.6s' }}>
-            <Snowflake className="h-4 w-4 text-sky-600 dark:text-sky-300" aria-hidden />
-            <span className="text-xs font-semibold text-ink-900">Snow-ready fleet · Dec–Feb</span>
-          </div>
-        </div>
-
-        {/* Live drivers pill */}
-        <div className="absolute bottom-[150px] right-[3.5%] hidden lg:block">
-          <div className="card-glass card-3d animate-float-slow inline-flex items-center gap-2.5 rounded-full py-2 pl-3.5 pr-4" style={{ animationDuration: '7.5s', animationDelay: '2.2s' }}>
-            <span className="relative flex h-2.5 w-2.5">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
-            </span>
-            <span className="text-xs font-semibold text-ink-900">12 drivers online</span>
-            <span className="h-3.5 w-px bg-[#D8D3C9] dark:bg-white/15" />
-            <ShieldCheck className="h-4 w-4 text-brand-600" aria-hidden />
-            <span className="text-xs font-medium text-[#5A6A66]">Hill-certified</span>
-          </div>
-        </div>
-      </div>
+      {/* Bottom-band chips — parked in the empty artwork band below the content strip, never over text */}
 
       <div className="container-page relative pb-10 pt-10 sm:pb-14 sm:pt-14 lg:pb-16 lg:pt-18">
         <div className="grid gap-10 lg:grid-cols-12 lg:items-end lg:gap-8">
@@ -225,18 +158,9 @@ export function Hero() {
 
           <motion.div className="lg:col-span-12 xl:col-span-7" {...fade(0.15)}>
             <div className="relative">
-              <div className="animate-float-slow pointer-events-none absolute -left-3 -top-5 z-10 hidden flex items-center gap-2 rounded-2xl border border-white/70 bg-white/80 px-3 py-2 text-xs font-semibold text-ink-900 shadow-lift backdrop-blur-md lg:flex" aria-hidden="true">
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-saffron-300 to-saffron-500 text-white shadow-sm"><Star className="h-3.5 w-3.5 fill-current" /></span>
-                4.8/5 traveller rating
-              </div>
-              <div className="animate-float-slow pointer-events-none absolute -top-5 right-8 z-10 hidden flex items-center gap-2 rounded-2xl border border-white/70 bg-white/80 px-3 py-2 text-xs font-semibold text-ink-900 shadow-lift backdrop-blur-md xl:flex" style={{ animationDelay: '1.4s' }} aria-hidden="true">
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-sky-300 to-sky-500 text-white shadow-sm"><MapPin className="h-3.5 w-3.5" /></span>
-                Live trip tracking
-              </div>
-              <div className="animate-float-slow pointer-events-none absolute -bottom-5 right-6 z-10 hidden flex items-center gap-2 rounded-2xl border border-white/70 bg-white/80 px-3 py-2 text-xs font-semibold text-ink-900 shadow-lift backdrop-blur-md lg:flex" style={{ animationDelay: '2.4s' }} aria-hidden="true">
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-brand-400 to-brand-600 text-white shadow-sm"><Shield className="h-3.5 w-3.5" /></span>
-                Hill-certified drivers
-              </div>
+
+
+
               <div className="absolute -inset-1 rounded-[30px] bg-gradient-to-br from-brand-200/60 via-white/0 to-saffron-200/50 blur-md" aria-hidden="true" />
               <div className="relative rounded-[28px] border border-white/60 bg-white/30 p-2 shadow-[0_20px_60px_rgba(31,92,69,0.10)] backdrop-blur-md sm:p-3">
                 <div className="mb-3 flex items-center justify-between gap-3 px-1">
@@ -244,7 +168,6 @@ export function Hero() {
                     <p className="text-sm font-semibold text-ink-900">Get an instant fare</p>
                     <p className="text-xs text-[#6B7C76]">No login needed to check prices</p>
                   </div>
-                  <span className="hidden rounded-full bg-brand-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-brand-700 sm:inline-flex">Live pricing</span>
                 </div>
                 <SearchWidget />
               </div>

@@ -5,14 +5,15 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   ArrowLeft, CheckCircle2, Shield, Lock, Phone, User, Mail, MapPin,
-  MessageSquare, Plane, Tag, ChevronRight, AlertCircle, CreditCard, Banknote, Wallet, Loader2
+  MessageSquare, Plane, Tag, ChevronRight, AlertCircle, CreditCard, Banknote, Wallet, Loader2, KeyRound
 } from 'lucide-react';
 import { ADD_ONS, getFareRule, getLocationById, findRoute, VEHICLE_CATEGORIES } from '@/lib/data';
 import { computeFare } from '@/lib/pricing';
 import { formatPaise, formatDateTime, formatKm, formatDuration, cn } from '@/lib/utils';
 import { useAppStore, type BookingRecord } from '@/lib/store';
-import { getCustomerSession } from '@/lib/customer-session';
+import { getCustomerSession, openAuthModal, subscribeCustomerSession } from '@/lib/customer-session';
 import { toast } from '@/lib/toast';
+import { RouteMap } from '@/components/ui/RouteMap';
 import { api, isApiEnabled } from '@/lib/api';
 import { AnimatePresence, motion } from 'framer-motion';
 
@@ -84,19 +85,6 @@ function openRazorpayCheckout(opts: {
 export default function BookPage() {
   const router = useRouter();
   const { search, selectedVehicleSlug, addOns, setAddOns, traveller, setTraveller, addBooking, clearBookingFlow } = useAppStore();
-  // Prefill contact details from the logged-in customer session (if any).
-  useEffect(() => {
-    const sess = getCustomerSession();
-    if (!sess) return;
-    const u = sess.user;
-    setTraveller({
-      ...(u.name ? { name: u.name } : {}),
-      ...(u.phone ? { phone: u.phone.replace(/^\+91/, '') } : {}),
-      ...(u.email ? { email: u.email } : {}),
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState('');
   const [couponMsg, setCouponMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -110,6 +98,23 @@ export default function BookPage() {
       }
     }).catch(() => { /* fail-open: leave payment options unchanged */ });
   }, []);
+  const [isGuest, setIsGuest] = useState(false);
+  useEffect(() => {
+    const syncSession = () => {
+      const session = getCustomerSession();
+      setIsGuest(!session?.token);
+      if (session?.token) {
+        const user = session.user;
+        setTraveller({
+          ...(user.name ? { name: user.name } : {}),
+          ...(user.phone ? { phone: user.phone.replace(/^\+91/, '') } : {}),
+          ...(user.email ? { email: user.email } : {}),
+        });
+      }
+    };
+    syncSession();
+    return subscribeCustomerSession(syncSession);
+  }, [setTraveller]);
   const [agreed, setAgreed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -180,6 +185,22 @@ export default function BookPage() {
     e.preventDefault();
     setSubmitError(null);
     if (!validate() || !fare || !fromLoc || !toLoc || !vehicle) return;
+    const session = getCustomerSession();
+    if (!session?.token) {
+      toast('Login is required to create and securely manage a booking.', 'info');
+      openAuthModal();
+      return;
+    }
+    const normalizePhone = (value: string) => value.replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
+    const phoneMatches = !!session.user.phone && normalizePhone(traveller.phone) === normalizePhone(session.user.phone);
+    const emailMatches = !!session.user.email && !!traveller.email && traveller.email.trim().toLowerCase() === session.user.email.trim().toLowerCase();
+    const phoneIsLinked = !!session.user.phone;
+    const emailIsLinked = !!session.user.email;
+    if ((phoneIsLinked && !phoneMatches) || (emailIsLinked && !emailMatches)) {
+      setErrors((current) => ({ ...current, phone: 'Use the contact details linked to your account so only you can access this booking.' }));
+      toast('Use your account contact details to book securely.', 'error');
+      return;
+    }
     setSubmitting(true);
 
     const createLocalBooking = async () => {
@@ -285,7 +306,7 @@ export default function BookPage() {
           };
           addBooking(booking);
           clearBookingFlow();
-          toast('Booking confirmed! Your driver will be assigned shortly.');
+          toast(isGuest ? 'Booking confirmed! Login to track this trip in My bookings.' : 'Booking confirmed! Your driver will be assigned shortly.');
           router.push(`/book/confirmation?id=${encodeURIComponent(booking.id)}`);
           return;
         } catch (apiErr) {
@@ -438,6 +459,16 @@ export default function BookPage() {
               </div>
             </div>
 
+            {isGuest && (
+              <div className="card flex flex-col gap-3 border-saffron-300/70 bg-saffron-50/80 p-4 sm:flex-row sm:items-center sm:justify-between dark:bg-saffron-500/10">
+                <p className="flex items-start gap-2.5 text-sm leading-relaxed text-[#7A5A2A] dark:text-saffron-200">
+                  <KeyRound className="mt-0.5 h-4 w-4 flex-none" aria-hidden />
+                  <span><b>Login required to confirm.</b> We only show booking details to the account that created the trip.</span>
+                </p>
+                <button type="button" onClick={openAuthModal} className="btn-accent flex-none px-4 py-2 text-sm">Login to continue</button>
+              </div>
+            )}
+
             {/* Payment */}
             <div className="card p-5 sm:p-6">
               <h2 className="text-lg font-semibold text-ink-950">Payment option</h2>
@@ -556,7 +587,24 @@ export default function BookPage() {
                 </div>
               </div>
 
-              <div className="card p-5">
+              {route && fromLoc && toLoc && (
+                <div className="card overflow-hidden">
+                  <div className="flex items-center justify-between gap-3 px-5 pt-4">
+                    <h3 className="flex items-center gap-1.5 text-sm font-semibold text-ink-900">
+                      <MapPin className="h-4 w-4 text-brand-600" aria-hidden /> Your route
+                    </h3>
+                    <span className="text-xs text-[#7A8783]">{formatKm(route.distanceMeters)} · ~{formatDuration(route.durationSeconds)}</span>
+                  </div>
+                  <RouteMap
+                    from={{ name: fromLoc.name, lat: fromLoc.lat, lng: fromLoc.lng }}
+                    to={{ name: toLoc.name, lat: toLoc.lat, lng: toLoc.lng }}
+                    className="mt-3 h-52 w-full"
+                  />
+                  <p className="px-5 py-3 text-xs leading-relaxed text-[#6B7C76]">
+                    Preview from {fromLoc.name} to {toLoc.name}. Your driver follows the fastest safe hill route on trip day.
+                  </p>
+                </div>
+              )}              <div className="card p-5">
                 <h3 className="text-sm font-semibold text-ink-900">Price lock guarantee</h3>
                 <ul className="mt-4 space-y-3">
                   {[

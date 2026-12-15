@@ -284,15 +284,43 @@ export class BookingsService {
     return { data: Array.from(this.bookings.values()).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) };
   }
 
+  /** Reject booking creation unless the authenticated customer is the contact on record. */
+  assertCustomerIdentity(customer: { phone?: string; email?: string }, user: { phone?: string; email?: string; role?: string }) {
+    if (user?.role === 'ADMIN' || user?.role === 'OPS') return;
+    const normPhone = (v: string) => (v || '').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
+    const samePhone = !!normPhone(customer?.phone || '') && normPhone(customer?.phone || '') === normPhone(user?.phone || '');
+    const sameEmail = !!customer?.email && !!user?.email && customer.email.trim().toLowerCase() === user.email.trim().toLowerCase();
+    const phoneIsLinked = !!normPhone(user?.phone || '');
+    const emailIsLinked = !!user?.email;
+    if ((phoneIsLinked && !samePhone) || (emailIsLinked && !sameEmail) || (!phoneIsLinked && !emailIsLinked)) {
+      throw new ForbiddenException('Use all contact details linked to your account to create this booking.');
+    }
+  }
+
+  /** Verify a signed-in user can access a booking before returning any PII or changing payment state. */
+  async assertBookingAccess(bookingId: string, user: { phone?: string; email?: string; role?: string }) {
+    const booking = await this.getBookingRecord(bookingId);
+    if (user?.role === 'ADMIN' || user?.role === 'OPS' || this.ownsBooking(booking, user)) return;
+    throw new ForbiddenException('This booking does not belong to your account.');
+  }
+
   /** Customer-scoped: only bookings matching the signed-in user's phone/email. */
   private ownsBooking(booking: any, user: { phone?: string; email?: string }): boolean {
     const norm = (v: string) => (v || '').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
     const bp = norm(booking?.customer?.phone || '');
     const up = norm(user?.phone || '');
-    if (bp && up && bp === up) return true;
-    const be = String(booking?.customer?.email || '').toLowerCase();
-    const ue = String(user?.email || '').toLowerCase();
-    return !!be && !!ue && be === ue;
+    const be = String(booking?.customer?.email || '').trim().toLowerCase();
+    const ue = String(user?.email || '').trim().toLowerCase();
+    const phoneMatches = !!bp && !!up && bp === up;
+    const emailMatches = !!be && !!ue && be === ue;
+    const phoneLinked = !!up;
+    const emailLinked = !!ue;
+    // Compare every identity attribute available on the account. This prevents
+    // a phone match from overriding a conflicting email (or vice versa).
+    if (phoneLinked && emailLinked) return phoneMatches && emailMatches;
+    if (phoneLinked) return phoneMatches;
+    if (emailLinked) return emailMatches;
+    return false;
   }
 
   async listOwnBookings(user: { phone?: string; email?: string }) {

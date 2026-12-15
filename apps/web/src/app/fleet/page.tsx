@@ -13,7 +13,13 @@ export default function FleetPage() {
       <div className="mt-8 grid gap-4 md:grid-cols-2">
         {FLEET_SHOWROOM.map((v) => (
           <TiltCard key={v.slug} maxTilt={5}>
-          <article className="card card-3d shine-sweep h-full p-5">
+          <article className="card card-3d shine-sweep h-full overflow-hidden p-5">
+            {v.image && (
+              <div className="relative -mx-5 -mt-5 mb-5 h-44 overflow-hidden">
+                <img src={v.image} alt={`${v.name} photo`} loading="lazy" className="h-full w-full object-cover" />
+                <div className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/20 to-transparent" aria-hidden />
+              </div>
+            )}
             <div className="flex items-start justify-between"><div><h2 className="font-display text-xl font-semibold">{v.name}</h2><p className="text-sm text-[#7A8783]">{v.examples}</p></div><span className="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700">{v.priceFrom}</span></div>
             <div className="mt-4 grid grid-cols-2 gap-2 text-sm">
               <p className="flex items-center gap-1.5"><Users className="h-4 w-4 text-brand-600" /> {v.seats} seats</p>

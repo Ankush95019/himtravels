@@ -11,9 +11,9 @@ export class BookingsController {
     @Inject(AuditService) private readonly audit: AuditService,
   ) {}
 
-  @Public()
   @Post()
-  create(@Body() body: CreateBookingDto) {
+  create(@Body() body: CreateBookingDto, @Req() req: any) {
+    this.bookingsService.assertCustomerIdentity(body.customer, req.user);
     return this.bookingsService.create(body);
   }
 
@@ -34,27 +34,27 @@ export class BookingsController {
     return this.bookingsService.listOwnBookings({ phone: req.user?.phone, email: req.user?.email });
   }
 
-  @Public()
   @Get(':id')
-  get(@Param('id') id: string) {
+  async get(@Param('id') id: string, @Req() req: any) {
+    await this.bookingsService.assertBookingAccess(id, req.user);
     return this.bookingsService.findOne(id);
   }
 
-  @Public()
   @Get(':id/invoice')
-  invoice(@Param('id') id: string) {
+  async invoice(@Param('id') id: string, @Req() req: any) {
+    await this.bookingsService.assertBookingAccess(id, req.user);
     return this.bookingsService.getInvoice(id);
   }
 
-  @Public()
   @Post(':id/create-payment')
-  createPayment(@Param('id') id: string) {
+  async createPayment(@Param('id') id: string, @Req() req: any) {
+    await this.bookingsService.assertBookingAccess(id, req.user);
     return this.bookingsService.createPaymentForBooking(id);
   }
 
-  @Public()
   @Post(':id/confirm-payment')
-  confirmPayment(@Param('id') id: string, @Body() body: { orderId: string; paymentId: string; signature?: string; method?: string }) {
+  async confirmPayment(@Param('id') id: string, @Body() body: { orderId: string; paymentId: string; signature?: string; method?: string }, @Req() req: any) {
+    await this.bookingsService.assertBookingAccess(id, req.user);
     return this.bookingsService.confirmPayment(id, body);
   }
 
@@ -74,9 +74,9 @@ export class BookingsController {
     return result;
   }
 
-  @Public()
   @Post(':id/confirm-pay-driver')
-  confirmPayDriver(@Param('id') id: string) {
+  async confirmPayDriver(@Param('id') id: string, @Req() req: any) {
+    await this.bookingsService.assertBookingAccess(id, req.user);
     // Pay-to-driver bookings skip online payment; the customer confirms
     // the booking here and pays the driver at trip end (UPI/cash).
     return this.bookingsService.confirmCash(id);

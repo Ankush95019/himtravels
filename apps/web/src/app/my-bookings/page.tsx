@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Calendar, MapPin, Car, ArrowRight, XCircle, Phone, MessageCircle } from 'lucide-react';
+import { Calendar, MapPin, Car, ArrowRight, XCircle, Phone, MessageCircle, Lock, KeyRound, Copy } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
 import { api } from '@/lib/api';
-import { getCustomerSession } from '@/lib/customer-session';
+import { getCustomerSession, openAuthModal, subscribeCustomerSession } from '@/lib/customer-session';
 import { toast } from '@/lib/toast';
 import { getLocationById } from '@/lib/data';
 import { useHydrated } from '@/lib/use-hydrated';
@@ -17,17 +17,45 @@ export default function MyBookingsPage() {
   const cancelBooking = useAppStore((s) => s.cancelBooking);
   const [serverBookings, setServerBookings] = useState<any[]>([]);
   const [loggedIn, setLoggedIn] = useState(false);
+  const [serverLoading, setServerLoading] = useState(false);
+  const [serverError, setServerError] = useState(false);
+  const loadVersion = useRef(0);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
 
   const loadServerBookings = async () => {
-    if (!getCustomerSession()?.token) return;
+    const token = getCustomerSession()?.token;
+    const version = ++loadVersion.current;
+    if (!token) {
+      setLoggedIn(false);
+      setServerBookings([]);
+      setServerError(false);
+      setServerLoading(false);
+      return;
+    }
     setLoggedIn(true);
+    setServerLoading(true);
+    setServerError(false);
     try {
       const r = await api.myBookings();
-      setServerBookings(Array.isArray(r?.data) ? r.data : []);
-    } catch { /* local bookings still shown below */ }
+      if (version === loadVersion.current && getCustomerSession()?.token === token) {
+        setServerBookings(Array.isArray(r?.data) ? r.data : []);
+      }
+    } catch {
+      if (version === loadVersion.current && getCustomerSession()?.token === token) {
+        setServerBookings([]);
+        setServerError(true);
+      }
+    } finally {
+      if (version === loadVersion.current) setServerLoading(false);
+    }
   };
-  useEffect(() => { void loadServerBookings(); }, []);
+  useEffect(() => {
+    void loadServerBookings();
+    return subscribeCustomerSession(() => {
+      setLoggedIn(!!getCustomerSession()?.token);
+      void loadServerBookings();
+    });
+  }, []);
 
   const cancelServerBooking = async (b: any) => {
     if (!confirm('Cancel this booking?')) return;
@@ -107,6 +135,21 @@ export default function MyBookingsPage() {
                           <Link href={`/book/confirmation?id=${encodeURIComponent(b.id)}`} className="btn-secondary py-2 text-xs">
                             View details
                           </Link>
+                          <button
+                            type="button"
+                            aria-label={`Copy booking number ${b.bookingNumber}`}
+                            onClick={() => {
+                              const done = () => toast('Booking number copied.');
+                              if (navigator.clipboard?.writeText) {
+                                navigator.clipboard.writeText(b.bookingNumber).then(done).catch(() => toast('Booking number: ' + b.bookingNumber, 'info'));
+                              } else {
+                                toast('Booking number: ' + b.bookingNumber, 'info');
+                              }
+                            }}
+                            className="btn-secondary inline-flex items-center gap-1.5 py-2 text-xs"
+                          >
+                            <Copy className="h-3.5 w-3.5" aria-hidden /> Copy ID
+                          </button>
                           {cancellable && (
                             <button
                               type="button"
@@ -128,7 +171,27 @@ export default function MyBookingsPage() {
           </div>
         )}
 
-        {!hydrated ? (
+        {hydrated && !loggedIn ? (
+          <div className="card card-3d mx-auto mt-10 max-w-xl p-8 text-center sm:p-10">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 dark:bg-brand-500/10">
+              <Lock className="h-7 w-7" aria-hidden />
+            </div>
+            <h2 className="mt-5 font-display text-2xl font-semibold text-ink-950">Login to see your bookings</h2>
+            <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#5A6A66]">
+              Your trips are saved securely to your account — visible only to you, on any device.
+              Login to view trip details, driver info, and cancel or rebook anytime.
+            </p>
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              <button type="button" onClick={openAuthModal} className="btn-primary inline-flex items-center gap-2">
+                <KeyRound className="h-4 w-4" aria-hidden /> Login / Sign up
+              </button>
+              <Link href="/routes" className="btn-secondary">Browse routes</Link>
+            </div>
+            <p className="mt-4 text-xs leading-relaxed text-[#7A8783]">
+              Only bookings created while signed in appear here. For a previous device-only booking, use its confirmation page or contact support.
+            </p>
+          </div>
+        ) : !hydrated || (loggedIn && serverLoading) ? (
           <div className="mt-10 space-y-4" aria-busy="true" aria-label="Loading your bookings">
             {[0, 1, 2].map((i) => (
               <div key={i} className="card p-5 sm:p-6">
@@ -141,7 +204,13 @@ export default function MyBookingsPage() {
               </div>
             ))}
           </div>
-        ) : bookings.length === 0 ? (
+        ) : loggedIn && serverError ? (
+          <div className="card mt-10 p-8 text-center">
+            <h2 className="font-display text-xl font-semibold text-ink-950">Could not load your bookings</h2>
+            <p className="mt-2 text-sm text-[#6B7C76]">Your booking details remain private. Check your connection and try again.</p>
+            <button type="button" onClick={() => void loadServerBookings()} className="btn-secondary mt-5">Try again</button>
+          </div>
+        ) : loggedIn && serverBookings.length === 0 ? (
           <div className="card mt-10 p-10 text-center">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-700">
               <Car className="h-6 w-6" />
@@ -150,7 +219,7 @@ export default function MyBookingsPage() {
             <p className="mt-2 text-sm text-[#6B7C76]">Your hill ride is a few clicks away.</p>
             <Link href="/search" className="btn-primary mt-6">Find a cab</Link>
           </div>
-        ) : (
+        ) : loggedIn ? null : (
           <div className="mt-10 space-y-4">
             {bookings.map((b) => (
               <div key={b.id} className="card p-5 sm:p-6">
