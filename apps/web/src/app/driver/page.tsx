@@ -1,8 +1,9 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Car, ClipboardCheck, IndianRupee, Siren, Clock3, MapPin, LogIn } from 'lucide-react';
+import { Car, ClipboardCheck, IndianRupee, Siren, Clock3, MapPin, LogIn, Navigation, ShieldCheck } from 'lucide-react';
 import { api, isApiEnabled } from '@/lib/api';
 import { formatPaise } from '@/lib/utils';
+import { EMPTY_LEGS_SEED } from '@/lib/platform-data';
 
 const DEMO_TRIPS = [
   { id: 'GC-DEMO-1', from: 'Chandigarh', to: 'Shimla', pickupAt: 'Today 09:00', customer: 'Priya Sharma', farePaise: 322000, payoutPaise: 283360, status: 'ASSIGNED' },
@@ -15,6 +16,47 @@ export default function DriverPwaPage() {
   const [msg, setMsg] = useState('');
   const [checklist, setChecklist] = useState({ tyres: false, brakes: false, lights: false, snowKit: false, fuel: false });
   const [tripOtp, setTripOtp] = useState('');
+  const RETURN_CITIES = ['Chandigarh', 'Shimla', 'Manali', 'Kullu', 'Mandi', 'Dharamshala', 'Kasol', 'Jibhi', 'Kasauli', 'Solan', 'Dalhousie', 'Bir Billing'];
+  const [currentCity, setCurrentCity] = useState('Manali');
+  const [homeCity, setHomeCity] = useState('Chandigarh');
+  const [retVehicle, setRetVehicle] = useState('');
+  const [suggestions, setSuggestions] = useState<any[]>([]);
+  const loadReturnTrips = async () => {
+    try {
+      const r: any = await api.returnTrips({ currentCity, homeCity, vehicleCategory: retVehicle || undefined });
+      setSuggestions((r?.data || []).map((m: any) => ({ ...m.leg, matchType: m.matchType, reason: m.reason })));
+    } catch {
+      setSuggestions(EMPTY_LEGS_SEED.filter((l: any) => l.fromCity.toLowerCase() === currentCity.toLowerCase()).map((l: any) => ({ ...l, matchType: l.toCity.toLowerCase() === homeCity.toLowerCase() ? 'HOME' : 'ON_THE_WAY', reason: '' })));
+    }
+  };
+  useEffect(() => { void loadReturnTrips(); }, [currentCity, homeCity, retVehicle]);
+  const claimTrip = async (leg: any) => {
+    try {
+      const r: any = await api.claimReturnTrip(leg.id, { driverName: 'Driver PWA' });
+      setMsg(`Return trip claimed ✓ Ref ${r?.data?.claimRef || ''} — ${leg.fromCity} → ${leg.toCity}. Ops will share customer details shortly.`);
+      setSuggestions((x) => x.filter((y) => y.id !== leg.id));
+    } catch (e: any) { setMsg(e?.message || 'Claim failed — this trip may already be taken.'); void loadReturnTrips(); }
+  };
+
+  const KYC_LABELS: Record<string, string> = { DRIVING_LICENCE: 'Driving licence', RC_BOOK: 'Vehicle RC book', PERMIT: 'Commercial permit', INSURANCE: 'Vehicle insurance', PUC: 'PUC certificate', POLICE_VERIFICATION: 'Police verification' };
+  const [driverOptions, setDriverOptions] = useState<any[]>([{ id: 'drv_001', name: 'Ramesh Thakur' }, { id: 'drv_002', name: 'Suresh Kumar' }, { id: 'drv_003', name: 'Vikram Rana' }]);
+  const [kycDriverId, setKycDriverId] = useState('drv_001');
+  const [kyc, setKyc] = useState<any>(null);
+  const [kycDoc, setKycDoc] = useState('DRIVING_LICENCE');
+  const [kycNum, setKycNum] = useState('');
+  const [kycExp, setKycExp] = useState('');
+  const loadKyc = async (id: string) => { try { const r: any = await api.getDriverKyc(id); setKyc(r?.data || null); } catch { setKyc(null); } };
+  useEffect(() => { void loadKyc(kycDriverId); }, [kycDriverId]);
+  useEffect(() => { if (isApiEnabled()) api.listDrivers().then((r: any) => { const d = r?.data || []; if (Array.isArray(d) && d.length) setDriverOptions(d.map((x: any) => ({ id: x.id, name: x.name }))); }).catch(() => {}); }, []);
+  const submitKyc = async () => {
+    try {
+      const r: any = await api.submitDriverKyc(kycDriverId, { docType: kycDoc, number: kycNum.trim(), expiryDate: kycExp || undefined });
+      setKyc(r?.data || null);
+      setMsg(`Document submitted — ${KYC_LABELS[kycDoc]} is now PENDING review by our Verification Officer.`);
+      setKycNum(''); setKycExp('');
+    } catch (e: any) { setMsg(e?.message || 'Could not submit document.'); }
+  };
+  const kycPill = (st: string) => st === 'VERIFIED' ? 'bg-brand-700 text-white' : st === 'REJECTED' ? 'bg-red-600 text-white' : st === 'PENDING' ? 'bg-amber-100 text-amber-800' : 'bg-sand-100 text-[#7A8783]';
 
   useEffect(() => { if (isApiEnabled()) api.listDrivers().then(() => {}).catch(() => {}); }, []);
 
@@ -69,6 +111,76 @@ export default function DriverPwaPage() {
       </div>
 
       <div className="card mt-6 p-5">
+        <p className="flex items-center gap-2 font-display text-xl"><Navigation className="h-5 w-5 text-brand-600" /> Return trips toward home</p>
+        <p className="mt-1 text-sm text-[#5A6A66]">Finish a drop, tell us where you are — we match empty-leg cars heading your way home, so you never run back empty. Claim instantly; ops confirms customer details.</p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          <label className="text-sm font-medium text-[#5A6A66]">I am finishing at
+            <select value={currentCity} onChange={(e) => setCurrentCity(e.target.value)} className="input-field mt-1">{RETURN_CITIES.map((c) => <option key={c}>{c}</option>)}</select></label>
+          <label className="text-sm font-medium text-[#5A6A66]">Home / base city
+            <select value={homeCity} onChange={(e) => setHomeCity(e.target.value)} className="input-field mt-1">{RETURN_CITIES.map((c) => <option key={c}>{c}</option>)}</select></label>
+          <label className="text-sm font-medium text-[#5A6A66]">My vehicle
+            <select value={retVehicle} onChange={(e) => setRetVehicle(e.target.value)} className="input-field mt-1">
+              <option value="">Any</option><option value="HATCHBACK">Hatchback</option><option value="SEDAN">Sedan</option><option value="SUV_ERtIGA">SUV (Ertiga-class)</option><option value="SUV_INNOVA_CRYSTA">Premium SUV (Innova Crysta)</option><option value="TEMPO_TRAVELLER_12">Tempo Traveller 12</option>
+            </select></label>
+        </div>
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          {suggestions.map((l: any) => (
+            <article key={l.id} className="rounded-2xl bg-brand-50 p-4">
+              <p className="flex items-center gap-2 font-semibold"><MapPin className="h-4 w-4 shrink-0 text-brand-600" /> {l.fromCity} → {l.toCity}
+                <span className={`ml-auto rounded-full px-2 py-0.5 text-[11px] font-bold ${l.matchType === 'HOME' ? 'bg-brand-700 text-white' : 'bg-white text-brand-800'}`}>{l.matchType === 'HOME' ? 'Heads home' : l.matchType === 'TOWARD_HOME' ? 'Moving your way' : 'Paid run'}</span></p>
+              <p className="mt-1 text-sm text-[#5A6A66]">{l.date} • {l.departTime} • {l.vehicleModel} ({l.vehicleCategory})</p>
+              {l.reason ? <p className="mt-1 text-xs font-medium text-brand-700">{l.reason}</p> : null}
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm"><s className="text-[#7A8783]">{formatPaise(l.normalPaise)}</s> <b>{formatPaise(l.dealPaise ?? l.normalPaise)}</b> <span className="text-xs font-bold text-brand-700">save {formatPaise((l.normalPaise || 0) - (l.dealPaise ?? (l.normalPaise || 0)))}</span></span>
+                <button onClick={() => void claimTrip(l)} className="btn-primary shrink-0">Claim return trip</button>
+              </div>
+            </article>
+          ))}
+        </div>
+        {suggestions.length === 0 ? <p className="mt-3 text-sm text-[#7A8783]">No return trips from {currentCity} right now. Try a nearby city — new empty legs appear daily.</p> : null}
+      </div>
+
+      <div className="card mt-6 p-5">
+        <p className="flex items-center gap-2 font-display text-xl"><ShieldCheck className="h-5 w-5 text-brand-600" /> My documents (KYC)</p>
+        <p className="mt-1 text-sm text-[#5A6A66]">Share document details — our Verification Officer checks each one. All six verified (and none expired) clears you for GiriCab trips.</p>
+        <div className="mt-3">
+          <label className="text-sm font-medium text-[#5A6A66]">Driver
+            <select value={kycDriverId} onChange={(e) => setKycDriverId(e.target.value)} className="input-field mt-1 max-w-xs">{driverOptions.map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+        </div>
+        {kyc ? (
+          <>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <div className="h-2.5 w-48 overflow-hidden rounded-full bg-sand-100"><div className="h-full rounded-full bg-brand-600 transition-all" style={{ width: `${kyc.completionPct}%` }} /></div>
+              <span className="text-sm font-semibold">{kyc.completionPct}% verified</span>
+              <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${kyc.canGoLive ? 'bg-brand-700 text-white' : 'bg-sand-100 text-[#5A6A66]'}`}>{kyc.canGoLive ? 'Cleared to go live' : 'Not yet cleared'}</span>
+              {(kyc.expiringSoon || []).length ? <span className="text-xs font-semibold text-amber-700">Renew soon: {(kyc.expiringSoon as string[]).map((d) => KYC_LABELS[d] || d).join(', ')}</span> : null}
+              {(kyc.expiredDocs || []).length ? <span className="text-xs font-semibold text-red-600">Expired: {(kyc.expiredDocs as string[]).map((d) => KYC_LABELS[d] || d).join(', ')}</span> : null}
+            </div>
+            <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+              {(kyc.checklist || []).map((c: any) => (
+                <div key={c.docType} className="flex items-center justify-between gap-3 rounded-xl bg-sand-50 px-3.5 py-2.5 text-sm">
+                  <div>
+                    <p className="font-medium text-[#3E4F49]">{KYC_LABELS[c.docType] || c.docType}</p>
+                    <p className="text-xs text-[#7A8783]">{c.number ? `${c.number}${c.expiryDate ? ` • exp ${c.expiryDate}` : ''}` : 'Not submitted yet'}{c.note ? ` • ${c.note}` : ''}</p>
+                  </div>
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${kycPill(c.displayStatus)}`}>{String(c.displayStatus).replaceAll('_', ' ')}</span>
+                </div>
+              ))}
+            </div>
+            <div className="mt-4 grid gap-3 rounded-xl border border-[#ECEAE5] p-3.5 sm:grid-cols-4">
+              <label className="text-sm font-medium text-[#5A6A66]">Document
+                <select value={kycDoc} onChange={(e) => setKycDoc(e.target.value)} className="input-field mt-1">{Object.keys(KYC_LABELS).map((d) => <option key={d} value={d}>{KYC_LABELS[d]}</option>)}</select></label>
+              <label className="text-sm font-medium text-[#5A6A66]">Number
+                <input value={kycNum} onChange={(e) => setKycNum(e.target.value)} placeholder="e.g. HP01B7788" className="input-field mt-1" /></label>
+              <label className="text-sm font-medium text-[#5A6A66]">Expiry date
+                <input type="date" value={kycExp} onChange={(e) => setKycExp(e.target.value)} className="input-field mt-1" /></label>
+              <button onClick={() => void submitKyc()} disabled={!kycNum.trim()} className="btn-primary self-end disabled:opacity-50">Submit document</button>
+            </div>
+          </>
+        ) : <p className="mt-3 text-sm text-[#7A8783]">Could not load KYC status — check connection and reopen.</p>}
+      </div>
+
+      <div className="card mt-6 p-5">
         <p className="flex items-center gap-2 font-display text-xl"><ClipboardCheck className="h-5 w-5 text-brand-600" /> Pre-trip vehicle checklist</p>
         <p className="mt-1 text-sm text-[#5A6A66]">Tick before pickup — photos upload when network returns. This is how we keep “exact car” promises.</p>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -76,7 +188,6 @@ export default function DriverPwaPage() {
             <label key={k} className="flex items-center gap-2 rounded-lg bg-sand-50 px-3 py-2 text-sm capitalize"><input type="checkbox" checked={v} onChange={(e) => setChecklist({ ...checklist, [k]: e.target.checked })} /> {k === 'snowKit' ? 'Snow chains / winter kit' : k}</label>
           ))}
         </div>
-        <p className="mt-3 rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-800 flex gap-2"><MapPin className="h-4 w-4 shrink-0 mt-0.5" /> Return-leg suggestion: after your Manali drop, an Empty-Leg Chandigarh run is flagged on your dashboard — less empty running, more earnings.</p>
       </div>
       <p className="mt-4 text-xs text-[#7A8783]">KYC on file: DL, RC, permit, insurance, PUC, police-verification (verified by our Verification Officer role). Hill-Certified badge shows on your profile.</p>
     </div>

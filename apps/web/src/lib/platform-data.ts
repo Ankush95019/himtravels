@@ -23,6 +23,8 @@ export const EMPTY_LEGS_SEED = [
   { id: 'el2', fromCity: 'Shimla', toCity: 'Chandigarh', date: 'Tomorrow', departTime: '14:00', vehicleCategory: 'SEDAN', vehicleModel: 'Maruti Dzire', normalPaise: 420000, dealPaise: 294000, discountPct: 30, driver: 'Ramesh Thakur', rating: 4.8 },
   { id: 'el3', fromCity: 'Dharamshala', toCity: 'Chandigarh', date: 'Day after', departTime: '07:00', vehicleCategory: 'SUV_ERtIGA', vehicleModel: 'Maruti Ertiga', normalPaise: 650000, dealPaise: 455000, discountPct: 30, driver: 'Vikram Rana', rating: 4.7 },
   { id: 'el4', fromCity: 'Chandigarh', toCity: 'Shimla', date: 'Tomorrow', departTime: '06:00', vehicleCategory: 'HATCHBACK', vehicleModel: 'Maruti WagonR', normalPaise: 260000, dealPaise: 182000, discountPct: 30, driver: 'Mohan Lal', rating: 4.6 },
+  { id: 'el5', fromCity: 'Kullu', toCity: 'Chandigarh', date: 'Day after', departTime: '08:00', vehicleCategory: 'SUV_ERtIGA', vehicleModel: 'Maruti Ertiga', normalPaise: 780000, dealPaise: 546000, discountPct: 30, driver: 'Prakash Negi', rating: 4.9 },
+  { id: 'el6', fromCity: 'Dharamshala', toCity: 'Shimla', date: 'Day after', departTime: '10:00', vehicleCategory: 'SEDAN', vehicleModel: 'Hyundai Aura', normalPaise: 690000, dealPaise: 483000, discountPct: 30, driver: 'Kuldeep Rana', rating: 4.6 },
 ];
 
 export const POPULAR_STOPS = [

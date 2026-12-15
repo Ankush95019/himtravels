@@ -113,3 +113,175 @@ export function compareRideOptions(i: CompareInput): CompareOption[] {
 }
 
 function round2(n: number) { return Math.round(n * 100) / 100; }
+
+// ---- Driver return-trip (empty-leg) matching ----
+// Coarse corridor steps toward the Chandigarh hub. Ranking heuristic only —
+// live dispatch still confirms exact driver position/availability.
+const STEPS_TO_HUB: Record<string, number> = {
+  chandigarh: 0, solan: 1, kasauli: 1, mandi: 1, kangra: 1,
+  shimla: 2, kullu: 2, dharamshala: 2, palampur: 2, bir: 2, 'bir billing': 2,
+  manali: 3, kasol: 3, jibhi: 3, dalhousie: 3, kaza: 5, spiti: 5,
+};
+const hubSteps = (city: string) => STEPS_TO_HUB[(city || '').trim().toLowerCase()] ?? 2;
+const normCity = (c?: string) => (c || '').trim().toLowerCase();
+
+export interface ReturnTripLeg { id: string; fromCity: string; toCity: string; vehicleCategory?: string; [k: string]: any }
+export interface ReturnTripMatch { leg: ReturnTripLeg; matchType: 'HOME' | 'TOWARD_HOME' | 'ON_THE_WAY'; score: number; reason: string }
+
+export function matchReturnTrips(
+  legs: ReturnTripLeg[],
+  opts: { currentCity: string; homeCity?: string; vehicleCategory?: string; claimedIds?: Iterable<string> },
+): ReturnTripMatch[] {
+  const current = normCity(opts.currentCity);
+  const home = normCity(opts.homeCity || 'Chandigarh');
+  const claimed = new Set([...(opts.claimedIds || [])].map(String));
+  const out: ReturnTripMatch[] = [];
+  for (const leg of legs) {
+    if (claimed.has(leg.id)) continue;
+    if (opts.vehicleCategory && leg.vehicleCategory && leg.vehicleCategory !== opts.vehicleCategory) continue;
+    const from = normCity(leg.fromCity);
+    const to = normCity(leg.toCity);
+    // Leg must depart from where the driver is now (or a neighbouring town, ≤1 hub-step away).
+    if (from !== current && Math.abs(hubSteps(from) - hubSteps(current)) > 1) continue;
+    const nearbyPenalty = from === current ? 0 : 25; // exact-city pickup preferred over deadheading from a neighbouring town
+    if (to === home) out.push({ leg, matchType: 'HOME', score: 100 - nearbyPenalty, reason: `Heads straight home to ${leg.toCity}` });
+    else if (hubSteps(to) < hubSteps(current)) out.push({ leg, matchType: 'TOWARD_HOME', score: 70 - nearbyPenalty, reason: `Moves you toward ${opts.homeCity || 'Chandigarh'}` });
+    else if (to === 'chandigarh') out.push({ leg, matchType: 'ON_THE_WAY', score: 60 - nearbyPenalty, reason: 'Via the Chandigarh hub — easy to reposition from there' });
+    else out.push({ leg, matchType: 'ON_THE_WAY', score: 35 - nearbyPenalty, reason: 'Paid repositioning run — better than running empty' });
+  }
+  return out.sort((a, b) => b.score - a.score || String(a.leg.date || '').localeCompare(String(b.leg.date || '')) || String(a.leg.departTime || '').localeCompare(String(b.leg.departTime || '')));
+}
+
+// ---------------------------------------------------------------------------
+// Driver KYC / onboarding documents
+// ---------------------------------------------------------------------------
+
+export const KYC_REQUIRED_DOCS = [
+  'DRIVING_LICENCE',
+  'RC_BOOK',
+  'PERMIT',
+  'INSURANCE',
+  'PUC',
+  'POLICE_VERIFICATION',
+] as const;
+export type KycDocType = (typeof KYC_REQUIRED_DOCS)[number];
+export type KycDocStatus = 'PENDING' | 'VERIFIED' | 'REJECTED';
+
+export interface KycDocument {
+  docType: KycDocType;
+  status: KycDocStatus;
+  number?: string;
+  expiryDate?: string;
+  note?: string;
+  submittedAt?: string;
+  reviewedAt?: string;
+}
+
+export interface KycChecklistEntry {
+  docType: KycDocType;
+  displayStatus: KycDocStatus | 'NOT_SUBMITTED';
+  number?: string;
+  expiryDate?: string;
+  note?: string;
+  submittedAt?: string;
+  reviewedAt?: string;
+}
+
+const KYC_LABELS: Record<KycDocType, string> = {
+  DRIVING_LICENCE: 'Driving licence',
+  RC_BOOK: 'Vehicle RC book',
+  PERMIT: 'Commercial permit',
+  INSURANCE: 'Vehicle insurance',
+  PUC: 'PUC certificate',
+  POLICE_VERIFICATION: 'Police verification',
+};
+export const kycDocLabel = (docType: KycDocType) => KYC_LABELS[docType];
+
+export function isKycDocType(v: any): v is KycDocType {
+  return typeof v === 'string' && (KYC_REQUIRED_DOCS as readonly string[]).includes(v);
+}
+
+/**
+ * Full KYC checklist for a driver: every required document is either
+ * NOT_SUBMITTED or carrying its review status. Go-live gate: all six
+ * VERIFIED and none expired. Verified docs expiring within 30 days are
+ * flagged as warnings (renewal reminders) without blocking go-live.
+ */
+export function kycSummary(docs: KycDocument[] | undefined, nowIso: string) {
+  const now = Date.parse(nowIso);
+  const byType = new Map<string, KycDocument>();
+  for (const d of docs ?? []) if (d?.docType) byType.set(d.docType, d);
+
+  const checklist: KycChecklistEntry[] = KYC_REQUIRED_DOCS.map((docType) => {
+    const d = byType.get(docType);
+    if (!d) return { docType, displayStatus: 'NOT_SUBMITTED' as const };
+    return {
+      docType,
+      displayStatus: d.status,
+      number: d.number,
+      expiryDate: d.expiryDate,
+      note: d.note,
+      submittedAt: d.submittedAt,
+      reviewedAt: d.reviewedAt,
+    };
+  });
+
+  const count = (st: KycChecklistEntry['displayStatus']) => checklist.filter((c) => c.displayStatus === st).length;
+  const isExpired = (c: KycChecklistEntry) => !!c.expiryDate && Date.parse(c.expiryDate) < now;
+  const verifiedCount = count('VERIFIED');
+
+  return {
+    checklist,
+    verifiedCount,
+    pendingCount: count('PENDING'),
+    rejectedCount: count('REJECTED'),
+    missingCount: count('NOT_SUBMITTED'),
+    completionPct: Math.round((verifiedCount / KYC_REQUIRED_DOCS.length) * 100),
+    expiredDocs: checklist.filter(isExpired).map((c) => c.docType),
+    expiringSoon: checklist
+      .filter((c) => c.displayStatus === 'VERIFIED' && !!c.expiryDate && !isExpired(c) && Date.parse(c.expiryDate as string) - now <= 30 * 86400000)
+      .map((c) => c.docType),
+    canGoLive: verifiedCount === KYC_REQUIRED_DOCS.length && !checklist.some(isExpired),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Referral rewards (Phase 4 growth)
+// ---------------------------------------------------------------------------
+
+/** Flat wallet credit paid to BOTH sides when the invited user's first trip completes. */
+export const REFERRAL_REWARD_PAISE = 25000; // ₹250
+
+export function normalizePhoneKey(phone: any): string {
+  const digits = String(phone ?? '').replace(/\D/g, '');
+  const last10 = digits.slice(-10);
+  return last10 ? `+91${last10}` : '';
+}
+
+/** Stable human-readable code per phone (demo-grade; collisions resolved by the service). */
+export function referralCodeForPhone(phone: string): string {
+  const key = normalizePhoneKey(phone) || String(phone || 'unknown');
+  let h = 5381;
+  for (let i = 0; i < key.length; i++) h = ((h * 33) ^ key.charCodeAt(i)) >>> 0;
+  return 'GC' + h.toString(36).toUpperCase().padStart(6, '0').slice(-6);
+}
+
+export interface ReferralAttribution {
+  code: string;
+  inviterPhone: string;
+  invitedPhone: string;
+  createdAt: string;
+  settledBookingId?: string;
+  settledAt?: string;
+}
+
+/** Pure settlement decision: first COMPLETED trip of the invited user pays out, exactly once. */
+export function evaluateReferralSettlement(input: {
+  bookingStatus: string;
+  attribution?: ReferralAttribution | null;
+}): { eligible: boolean; reason: string } {
+  if (!input.attribution) return { eligible: false, reason: 'No referral attribution for this customer' };
+  if (input.bookingStatus !== 'COMPLETED') return { eligible: false, reason: 'Booking not completed yet' };
+  if (input.attribution.settledBookingId) return { eligible: false, reason: 'Referral already settled' };
+  return { eligible: true, reason: 'ok' };
+}

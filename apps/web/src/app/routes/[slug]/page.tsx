@@ -1,8 +1,10 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
-import { ArrowRight, Clock, Route as RouteIcon, Mountain, CheckCircle2, Shield, Phone, Calendar } from 'lucide-react';
+import { ArrowRight, ArrowLeftRight, Clock, Route as RouteIcon, Mountain, CheckCircle2, Shield, Phone, Calendar, BookOpen, MessageCircle, BadgePercent, MapPin } from 'lucide-react';
 import { ROUTES, getRouteBySlug, getRouteLabel, getFareRule, VEHICLE_CATEGORIES } from '@/lib/data';
+import { GUIDES_SEED } from '@/lib/cms-data';
+import { EMPTY_LEGS_SEED } from '@/lib/platform-data';
 import { computeFare } from '@/lib/pricing';
 import { formatKm, formatDuration, formatPaise } from '@/lib/utils';
 import { Reveal, Stagger, StaggerItem } from '@/components/ui/Reveal';
@@ -35,6 +37,20 @@ export default function RouteDetailPage({ params }: Props) {
   if (!label) notFound();
   const { from, to } = label;
 
+  const reverseRoute = ROUTES.find((r) => r.fromId === route.toId && r.toId === route.fromId);
+  const GUIDE_ALIAS: Record<string, string> = { kaza: 'spiti', spiti: 'spiti', bir: 'bir-billing', billing: 'bir-billing', jibhi: 'jibhi-tirthan', tirthan: 'jibhi-tirthan' };
+  const destKey = to.name.toLowerCase();
+  const destGuide =
+    GUIDES_SEED.find((g) => g.slug === (GUIDE_ALIAS[destKey.split(' ')[0]] || '')) ||
+    GUIDES_SEED.find((g) => `${g.slug} ${g.title}`.toLowerCase().includes(destKey) || destKey.includes(g.slug));
+  const sameOriginRoutes = ROUTES.filter((r) => r.fromId === route.fromId && r.id !== route.id)
+    .slice(0, 5)
+    .flatMap((r) => { const l = getRouteLabel(r); return l ? [{ route: r, label: l }] : []; });
+  const matchingLeg = EMPTY_LEGS_SEED.find(
+    (l) => l.fromCity.toLowerCase() === from.name.toLowerCase() && l.toCity.toLowerCase() === to.name.toLowerCase(),
+  );
+  const whatsappHref = `https://wa.me/919800000000?text=${encodeURIComponent(`Hi GiriCab! I need a cab from ${from.name} to ${to.name}. Please share the fare and availability.`)}`;
+
   const pickupIso = new Date(Date.now() + 86400000).toISOString();
   const quotes = VEHICLE_CATEGORIES.map((cat) => {
     const oneWayRule = getFareRule(cat.slug, 'ONE_WAY');
@@ -66,6 +82,21 @@ export default function RouteDetailPage({ params }: Props) {
     },
   ];
 
+  const faqSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+  };
+  const breadcrumbSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://giricab.in/' },
+      { '@type': 'ListItem', position: 2, name: 'Routes', item: 'https://giricab.in/routes' },
+      { '@type': 'ListItem', position: 3, name: `${from.name} to ${to.name} Taxi`, item: `https://giricab.in/routes/${route.slug}` },
+    ],
+  };
+
   return (
     <div className="bg-sand-50 pb-16">
       <div className="relative overflow-hidden border-b border-[#E6E2DA] bg-white">
@@ -92,6 +123,7 @@ export default function RouteDetailPage({ params }: Props) {
                 <p className="mt-4 max-w-2xl text-base leading-7 text-[#5A6A66]">
                   Book a reliable cab from {from.name} to {to.name} with transparent, all-inclusive pricing. {route.isHillRoute ? 'Hill-certified drivers and mountain-ready vehicles for a safe ride.' : 'Comfortable, verified drivers and clean cars.'}
                 </p>
+                {route.notes ? <p className="mt-3 flex items-center gap-1.5 text-sm text-[#7A8783]"><MapPin className="h-4 w-4 flex-none text-saffron-500" />{route.notes}</p> : null}
 
                 <div className="mt-6 flex flex-wrap gap-x-5 gap-y-3 text-sm text-[#4D5F59]">
                   <span className="inline-flex items-center gap-2 rounded-full bg-sand-50 px-3 py-1.5 ring-1 ring-[#EAE7E0]"><RouteIcon className="h-4 w-4 text-brand-600" />{formatKm(route.distanceMeters)}</span>
@@ -203,6 +235,50 @@ export default function RouteDetailPage({ params }: Props) {
               </div>
             </div>
           </Reveal>
+
+          {destGuide || reverseRoute || sameOriginRoutes.length > 0 ? (
+            <Reveal>
+              <div>
+                <h2 className="text-lg font-semibold text-ink-950">Keep exploring</h2>
+                <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                  {destGuide ? (
+                    <div className="card p-5 h-full">
+                      <h3 className="flex items-center gap-2 text-sm font-semibold text-ink-900"><BookOpen className="h-4 w-4 text-brand-600" /> {destGuide.title} travel guide</h3>
+                      <p className="mt-2 text-sm text-[#6B7C76]">{destGuide.subtitle}</p>
+                      <p className="mt-1 text-xs text-[#7A8783]">Best time: {destGuide.bestTime} • {destGuide.daysRecommended}</p>
+                      <Link href={`/guides/${destGuide.slug}`} className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:text-brand-800 group">
+                        Read the guide <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                      </Link>
+                    </div>
+                  ) : null}
+                  {reverseRoute ? (
+                    <div className="card p-5 h-full">
+                      <h3 className="flex items-center gap-2 text-sm font-semibold text-ink-900"><ArrowLeftRight className="h-4 w-4 text-brand-600" /> Going the other way?</h3>
+                      <p className="mt-2 text-sm text-[#6B7C76]">{to.name} to {from.name} with the same transparent, all-inclusive fares.</p>
+                      <Link href={`/routes/${reverseRoute.slug}`} className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:text-brand-800 group">
+                        View {to.name} to {from.name} taxi <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                      </Link>
+                    </div>
+                  ) : null}
+                  {sameOriginRoutes.length > 0 ? (
+                    <div className="card p-5 sm:col-span-2">
+                      <h3 className="text-sm font-semibold text-ink-900">More routes from {from.name}</h3>
+                      <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+                        {sameOriginRoutes.map(({ route: r, label }) => (
+                          <li key={r.id}>
+                            <Link href={`/routes/${r.slug}`} className="flex items-center justify-between gap-2 rounded-lg bg-sand-50 px-3 py-2 text-sm text-[#3E4F49] transition hover:bg-brand-50 hover:text-brand-800">
+                              <span className="font-medium">{label.from.name} → {label.to.name} taxi</span>
+                              <span className="text-xs text-[#7A8783]">{formatKm(r.distanceMeters)} • ~{formatDuration(r.durationSeconds)}</span>
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+            </Reveal>
+          ) : null}
         </div>
 
         <div className="lg:col-span-4">
@@ -220,8 +296,22 @@ export default function RouteDetailPage({ params }: Props) {
                   <p className="flex items-center gap-2"><CheckCircle2 className="h-3.5 w-3.5 text-brand-600" /> No login needed to check fares</p>
                   <p className="flex items-center gap-2"><CheckCircle2 className="h-3.5 w-3.5 text-brand-600" /> Free cancellation up to 24 hrs</p>
                 </div>
+                <a href={whatsappHref} target="_blank" rel="noreferrer" className="btn-secondary mt-3 w-full">
+                  <MessageCircle className="h-4 w-4" /> Get this fare on WhatsApp
+                </a>
               </div>
             </Reveal>
+            {matchingLeg ? (
+              <Reveal delay={0.12}>
+                <div className="card border-brand-100 bg-gradient-to-br from-brand-700 to-brand-800 p-5 text-white">
+                  <p className="flex items-center gap-2 text-sm font-semibold"><BadgePercent className="h-4 w-4" /> Empty-leg deal on this route</p>
+                  <p className="mt-2 text-sm text-brand-50">{matchingLeg.fromCity} → {matchingLeg.toCity} • {matchingLeg.date}, {matchingLeg.departTime} • {matchingLeg.vehicleModel}</p>
+                  <p className="mt-2 text-sm"><s className="text-brand-200">{formatPaise(matchingLeg.normalPaise)}</s> <b>{formatPaise(matchingLeg.dealPaise)}</b> <span className="text-xs font-bold">save {matchingLeg.discountPct}%</span></p>
+                  <p className="mt-1 text-xs text-brand-100">A car is returning anyway — grab it at the deal fare before it’s gone.</p>
+                  <Link href="/empty-leg-deals" className="btn-accent mt-3 w-full">See empty-leg deals <ArrowRight className="h-4 w-4" /></Link>
+                </div>
+              </Reveal>
+            ) : null}
             <Reveal delay={0.15}>
               <div className="card p-5 bg-gradient-to-br from-white to-sand-50">
                 <h3 className="text-sm font-semibold text-ink-900">Need help?</h3>
@@ -235,6 +325,8 @@ export default function RouteDetailPage({ params }: Props) {
           </div>
         </div>
       </div>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }} />
     </div>
   );
 }

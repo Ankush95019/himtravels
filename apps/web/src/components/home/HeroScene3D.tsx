@@ -2,7 +2,7 @@
 
 import { useRef, useMemo } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { Float, RoundedBox } from '@react-three/drei';
+import { Float, RoundedBox, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 
 function Cab() {
@@ -237,11 +237,17 @@ function Birds() {
 
 function SceneContents() {
   const group = useRef<any>(null);
+  const pointer = useRef({ x: 0, y: 0 });
   useFrame((state) => {
     if (group.current) {
-      // Very gentle camera/scene drift
-      group.current.rotation.y = -0.32 + Math.sin(state.clock.elapsedTime * 0.12) * 0.015;
-      group.current.position.y = -1.1 + Math.sin(state.clock.elapsedTime * 0.25) * 0.015;
+      const t = state.clock.elapsedTime;
+      // Pointer parallax, smoothed so the scene leans gently toward the cursor
+      pointer.current.x += (state.pointer.x - pointer.current.x) * 0.045;
+      pointer.current.y += (state.pointer.y - pointer.current.y) * 0.045;
+      group.current.rotation.y = -0.32 + Math.sin(t * 0.12) * 0.015 + pointer.current.x * 0.07;
+      group.current.rotation.x = pointer.current.y * 0.03;
+      group.current.position.y = -1.1 + Math.sin(t * 0.25) * 0.015 + pointer.current.y * 0.05;
+      group.current.position.x = 0.8 + pointer.current.x * 0.18;
     }
   });
 
@@ -281,6 +287,9 @@ function SceneContents() {
       <Cloud position={[-3.5, 3.8, -4]} scale={1.1} />
       <Cloud position={[2.8, 4.1, -4.5]} scale={0.9} />
       <Cloud position={[6.5, 3.6, -3.8]} scale={0.75} />
+
+      {/* Golden dust motes drifting over the valley */}
+      <Sparkles count={70} scale={[11, 4.5, 7]} position={[0, 2, -1]} size={2.4} speed={0.35} color="#F2C96B" opacity={0.7} />
 
       <Birds />
 

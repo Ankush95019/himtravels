@@ -5,6 +5,7 @@ import { Users, Briefcase, Wind, ArrowRight, Check } from 'lucide-react';
 import { VEHICLE_CATEGORIES } from '@/lib/data';
 import { formatPaise } from '@/lib/utils';
 import { Reveal, Stagger, StaggerItem } from '@/components/ui/Reveal';
+import { TiltCard } from '@/components/ui/TiltCard';
 
 export function VehicleShowcase() {
   return (
@@ -38,8 +39,9 @@ export function VehicleShowcase() {
         <Stagger className="mt-10 grid gap-5 md:grid-cols-2 xl:grid-cols-5" delay={0.05}>
           {VEHICLE_CATEGORIES.map((v) => (
             <StaggerItem key={v.slug} className="h-full">
+              <TiltCard className="h-full rounded-2xl">
               <div
-                className="card group flex h-full flex-col overflow-hidden transition-all duration-300 hover:-translate-y-1.5 hover:shadow-lift hover:border-brand-200/80"
+                className="card group flex h-full flex-col overflow-hidden transition-all duration-300 hover:shadow-lift hover:border-brand-200/80"
                 style={{ transformStyle: 'preserve-3d' }}
               >
                 <div className="relative flex h-44 items-center justify-center overflow-hidden bg-gradient-to-b from-[#F0F7F4] via-[#EDF4F1] to-[#E6EEEA] px-4">
@@ -84,6 +86,7 @@ export function VehicleShowcase() {
                   </div>
                 </div>
               </div>
+              </TiltCard>
             </StaggerItem>
           ))}
         </Stagger>

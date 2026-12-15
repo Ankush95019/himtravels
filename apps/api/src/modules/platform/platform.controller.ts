@@ -19,6 +19,8 @@ export class PlatformController {
   @Public() @Get('seat-sharing/departures') departures() { return this.svc.listDepartures(); }
   @Public() @Post('seat-sharing/departures/:id/book') bookSeat(@Param('id') id: string, @Body() b: any) { return this.svc.bookSeat(id, Number(b?.seats || 1)); }
   @Public() @Get('empty-legs') emptyLegs() { return this.svc.listEmptyLegs(); }
+  @Public() @Get('driver/return-trips') returnTrips(@Query('currentCity') c: string, @Query('homeCity') h?: string, @Query('vehicleCategory') v?: string) { return this.svc.returnTripSuggestions({ currentCity: c, homeCity: h, vehicleCategory: v }); }
+  @Public() @Post('driver/return-trips/:id/claim') async claimReturnTrip(@Param('id') id: string, @Body() b: any, @Req() r: any) { const out = this.svc.claimReturnTrip(id, b); this.audit.record({ actorId: r.user?.sub, actorPhone: r.user?.phone, actorRole: r.user?.role, action: 'DRIVER_RETURN_CLAIM', resourceType: 'empty_leg', resourceId: id }); return out; }
 
   // Pricing helpers
   @Public() @Get('platform/cancellation-preview') cancellation(@Query('amountPaise') a: string, @Query('pickupAt') p: string, @Query('cancelledBy') c?: string) { return this.svc.cancellationPreview(Number(a || 0), p, c); }
@@ -50,4 +52,16 @@ export class PlatformController {
   @Public() @Get('wallet/:phone') wallet(@Param('phone') p: string) { return this.svc.getWallet(p); }
   @Roles('ADMIN', 'OPS') @Post('wallet/credit') credit(@Body() b: any) { return this.svc.creditWallet(b?.phone, Number(b?.amountPaise || 0), b?.reason || 'adjustment'); }
   @Roles('ADMIN', 'OPS') @Get('payouts') payouts() { return this.svc.listPayouts(); }
+
+  // Driver KYC / onboarding documents
+  @Public() @Get('driver/kyc/:driverId') driverKyc(@Param('driverId') id: string) { return this.svc.getDriverKyc(id); }
+  @Public() @Post('driver/kyc/:driverId/documents') async submitKyc(@Param('driverId') id: string, @Body() b: any, @Req() r: any) { const out = this.svc.submitDriverKyc(id, b); this.audit.record({ actorId: r.user?.sub, actorPhone: r.user?.phone, actorRole: r.user?.role, action: 'DRIVER_KYC_SUBMIT', resourceType: 'driver_kyc', resourceId: id, meta: { docType: b?.docType } }); return out; }
+  @Roles('ADMIN', 'OPS') @Get('admin/driver-kyc') adminKycList() { return this.svc.listDriverKyc(); }
+  @Roles('ADMIN', 'OPS') @Patch('admin/driver-kyc/:driverId/:docType') async reviewKyc(@Param('driverId') id: string, @Param('docType') docType: string, @Body() b: any, @Req() r: any) { const out = this.svc.reviewDriverKyc(id, docType, b); this.audit.record({ actorId: r.user?.sub, actorPhone: r.user?.phone, actorRole: r.user?.role, action: 'DRIVER_KYC_REVIEW', resourceType: 'driver_kyc', resourceId: `${id}:${docType}`, meta: b }); return out; }
+
+  // Referrals (Phase 4 growth)
+  @Public() @Post('referrals/code') referralCode(@Body() b: any) { return this.svc.getReferralCode(b?.phone); }
+  @Public() @Post('referrals/apply') applyReferral(@Body() b: any) { return this.svc.applyReferral(b?.phone, b?.code); }
+  @Public() @Get('referrals/:phone') referralStats(@Param('phone') p: string) { return this.svc.getReferralStats(p); }
+  @Roles('ADMIN', 'OPS') @Get('admin/referrals') adminReferrals() { return this.svc.listReferrals(); }
 }

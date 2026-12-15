@@ -1,7 +1,8 @@
-import { Injectable, BadRequestException, NotFoundException, Inject } from '@nestjs/common';
+import { Injectable, BadRequestException, ForbiddenException, NotFoundException, Inject, Optional } from '@nestjs/common';
 import { randomUUID } from 'crypto';
-import { computeCancellationRefund, scoreDriversForDispatch, emptyLegPricing, seatSharingPerSeatPaise, tripOtpForBooking, canReviewBooking, compareRideOptions } from './platform.engine';
+import { computeCancellationRefund, scoreDriversForDispatch, emptyLegPricing, seatSharingPerSeatPaise, tripOtpForBooking, canReviewBooking, compareRideOptions, matchReturnTrips, kycSummary, isKycDocType, type KycDocument, type KycDocType, REFERRAL_REWARD_PAISE, normalizePhoneKey, referralCodeForPhone, evaluateReferralSettlement, type ReferralAttribution } from './platform.engine';
 import { NotificationsService } from '../notifications/notifications.service';
+import { FlagsService } from '../flags/flags.service';
 
 /**
  * PlatformService — Phase 2/3 operational features.
@@ -37,9 +38,48 @@ const SEED_EMPTY_LEGS = [
   { id: 'el2', fromCity: 'Shimla', toCity: 'Chandigarh', date: 'Tomorrow', departTime: '14:00', vehicleCategory: 'SEDAN', vehicleModel: 'Maruti Dzire', normalPaise: 420000, driver: 'Ramesh Thakur', rating: 4.8 },
   { id: 'el3', fromCity: 'Dharamshala', toCity: 'Chandigarh', date: 'Day after', departTime: '07:00', vehicleCategory: 'SUV_ERtIGA', vehicleModel: 'Maruti Ertiga', normalPaise: 650000, driver: 'Vikram Rana', rating: 4.7 },
   { id: 'el4', fromCity: 'Chandigarh', toCity: 'Shimla', date: 'Tomorrow', departTime: '06:00', vehicleCategory: 'HATCHBACK', vehicleModel: 'Maruti WagonR', normalPaise: 260000, driver: 'Mohan Lal', rating: 4.6 },
+  { id: 'el5', fromCity: 'Kullu', toCity: 'Chandigarh', date: 'Day after', departTime: '08:00', vehicleCategory: 'SUV_ERtIGA', vehicleModel: 'Maruti Ertiga', normalPaise: 780000, driver: 'Prakash Negi', rating: 4.9 },
+  { id: 'el6', fromCity: 'Dharamshala', toCity: 'Shimla', date: 'Day after', departTime: '10:00', vehicleCategory: 'SEDAN', vehicleModel: 'Hyundai Aura', normalPaise: 690000, driver: 'Kuldeep Rana', rating: 4.6 },
 ].map((d) => ({ ...d, ...emptyLegPricing(d.normalPaise, 30) }));
 
 interface TripState { bookingId: string; status: string; pings: any[]; sosEvents: any[]; startedAt?: string; endedAt?: boolean; shareToken: string; }
+
+function daysFromNow(n: number) {
+  return new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+}
+
+function seedDriverKyc(): [string, KycDocument[]][] {
+  const done = (docType: KycDocType, number: string, expInDays: number): KycDocument => ({
+    docType, status: 'VERIFIED', number, expiryDate: daysFromNow(expInDays),
+    submittedAt: new Date(Date.now() - 86400000 * 6).toISOString(),
+    reviewedAt: new Date(Date.now() - 86400000 * 5).toISOString(),
+  });
+  const pending = (docType: KycDocType, number: string, expInDays: number): KycDocument => ({
+    docType, status: 'PENDING', number, expiryDate: daysFromNow(expInDays),
+    submittedAt: new Date(Date.now() - 86400000).toISOString(),
+  });
+  return [
+    ['drv_001', [
+      done('DRIVING_LICENCE', 'HP-14-2018-0045123', 1400),
+      done('RC_BOOK', 'HP02A4521', 700),
+      done('PERMIT', 'HP-PMT-2024-1187', 700),
+      done('INSURANCE', 'POL-8841-2210', 18),
+      done('PUC', 'PUC-HP-55231', 160),
+      done('POLICE_VERIFICATION', 'PV-2025-0931', 700),
+    ]],
+    ['drv_002', [
+      done('DRIVING_LICENCE', 'HP-01-2019-7734102', 900),
+      done('RC_BOOK', 'HP01B7788', 700),
+      done('PERMIT', 'HP-PMT-2024-0934', 700),
+      pending('INSURANCE', 'POL-9917-1102', 300),
+      { docType: 'PUC', status: 'REJECTED', number: 'PUC-HP-61008', expiryDate: daysFromNow(40), note: 'Certificate photo unclear — please re-upload the original', submittedAt: new Date(Date.now() - 86400000 * 2).toISOString(), reviewedAt: new Date(Date.now() - 86400000).toISOString() },
+    ]],
+    ['drv_003', [
+      done('DRIVING_LICENCE', 'HP-63-2021-2210456', 1200),
+      pending('RC_BOOK', 'CH01C2234', 700),
+    ]],
+  ];
+}
 
 @Injectable()
 export class PlatformService {
@@ -50,8 +90,12 @@ export class PlatformService {
     { id: 'rev_seed2', bookingId: 'demo2', driverId: 'drv_002', driverName: 'Suresh Kumar', rating: 5, comment: 'Innova was spotless, snow chains fitted before Jalori. Genuinely hill-ready.', createdAt: new Date().toISOString(), verifiedTrip: true },
   ];
   private tickets: any[] = [];
+  private kyc = new Map<string, KycDocument[]>(seedDriverKyc());
+  private referralCodes = new Map<string, string>(); // code -> inviterPhone (normalized)
+  private referralAttributions = new Map<string, ReferralAttribution>(); // invitedPhone -> attribution
   private trips = new Map<string, TripState>();
   private wallet = new Map<string, number>();
+  private claimedLegs = new Map<string, any>();
   private coupons: Record<string, any> = {
     GIRIFIRST: { code: 'GIRIFIRST', type: 'PERCENT', value: 1000, maxDiscountPaise: 20000, minBookingTotalPaise: 100000, active: true, description: '10% off first ride (up to ₹200)' },
     STUDENT10: { code: 'STUDENT10', type: 'PERCENT', value: 1000, maxDiscountPaise: 15000, minBookingTotalPaise: 50000, active: true, description: 'Verified students: 10% off (up to ₹150)' },
@@ -59,7 +103,10 @@ export class PlatformService {
     CARE200: { code: 'CARE200', type: 'FLAT', value: 20000, maxDiscountPaise: 20000, minBookingTotalPaise: 150000, active: true, description: 'Care Ride: ₹200 off hospital trips' },
   };
 
-  constructor(@Inject(NotificationsService) private readonly notify: NotificationsService) {}
+  constructor(
+    @Inject(NotificationsService) private readonly notify: NotificationsService,
+    @Optional() @Inject(FlagsService) private readonly flags?: FlagsService,
+  ) {}
 
   listRoadAlerts() { return { data: this.alerts }; }
   createRoadAlert(body: Partial<RoadAlertRec>) {
@@ -76,7 +123,22 @@ export class PlatformService {
     return { data: { ...d, seatsLeft: d.seatsTotal - d.seatsBooked, bookedSeats: seats, amountPaise: d.perSeatPaise * seats, bookingRef: `SS-${randomUUID().slice(0, 6).toUpperCase()}` } };
   }
 
-  listEmptyLegs() { return { data: SEED_EMPTY_LEGS }; }
+  listEmptyLegs() { return { data: SEED_EMPTY_LEGS.filter((l: any) => !this.claimedLegs.has(l.id)) }; }
+
+  returnTripSuggestions(opts: { currentCity: string; homeCity?: string; vehicleCategory?: string }) {
+    if (!opts.currentCity) throw new BadRequestException('currentCity is required');
+    const matches = matchReturnTrips(SEED_EMPTY_LEGS as any, { ...opts, claimedIds: this.claimedLegs.keys() });
+    return { data: matches, meta: { currentCity: opts.currentCity, homeCity: opts.homeCity || 'Chandigarh', count: matches.length } };
+  }
+
+  claimReturnTrip(id: string, body: any) {
+    const leg: any = SEED_EMPTY_LEGS.find((l: any) => l.id === id);
+    if (!leg) throw new NotFoundException('Empty-leg trip not found');
+    if (this.claimedLegs.has(id)) throw new BadRequestException('This return trip has already been claimed');
+    const claim = { legId: id, driverName: body?.driverName || 'Driver', vehicleCategory: body?.vehicleCategory || leg.vehicleCategory, claimedAt: new Date().toISOString(), claimRef: `RT-${randomUUID().slice(0, 6).toUpperCase()}` };
+    this.claimedLegs.set(id, claim);
+    return { data: { ...leg, ...claim } };
+  }
 
   cancellationPreview(amountPaise: number, pickupAt: string, cancelledBy?: any) {
     return { data: computeCancellationRefund({ paidPaise: amountPaise, pickupAt, cancelledBy }) };
@@ -171,5 +233,132 @@ export class PlatformService {
       { driverId: 'drv_003', driverName: 'Vikram Rana', trips: 9, grossPaise: 455000, commissionPct: 12, payoutPaise: 400400, status: 'PENDING_VERIFICATION', nextPayout: 'Tuesday' },
     ];
     return { data: rows };
+  }
+
+  // ---- Driver KYC / onboarding documents ----
+  getDriverKyc(driverId: string) {
+    return { data: { driverId, ...kycSummary(this.kyc.get(driverId), new Date().toISOString()) } };
+  }
+
+  submitDriverKyc(driverId: string, body: any) {
+    if (!isKycDocType(body?.docType)) throw new BadRequestException('Invalid docType — expected one of the required KYC documents');
+    const list = this.kyc.get(driverId) ?? [];
+    const rec: KycDocument = {
+      docType: body.docType,
+      status: 'PENDING',
+      number: body.number || '',
+      expiryDate: body.expiryDate || undefined,
+      submittedAt: new Date().toISOString(),
+    };
+    const idx = list.findIndex((d) => d.docType === rec.docType);
+    if (idx >= 0) list[idx] = rec; else list.push(rec);
+    this.kyc.set(driverId, list);
+    return this.getDriverKyc(driverId);
+  }
+
+  reviewDriverKyc(driverId: string, docType: string, body: any) {
+    if (!isKycDocType(docType)) throw new BadRequestException('Invalid docType');
+    const status = body?.status === 'VERIFIED' || body?.status === 'REJECTED' ? body.status : null;
+    if (!status) throw new BadRequestException("status must be 'VERIFIED' or 'REJECTED'");
+    const doc = (this.kyc.get(driverId) ?? []).find((d) => d.docType === docType);
+    if (!doc) throw new NotFoundException('Document not submitted yet — driver must submit it first');
+    doc.status = status;
+    doc.note = body?.note || '';
+    doc.reviewedAt = new Date().toISOString();
+    return this.getDriverKyc(driverId);
+  }
+
+  listDriverKyc() {
+    const now = new Date().toISOString();
+    return { data: [...this.kyc.keys()].map((driverId) => ({ driverId, ...kycSummary(this.kyc.get(driverId), now) })) };
+  }
+
+  // ---- Referrals (Phase 4 growth) ----
+  private ensureReferralCode(phoneKey: string): string {
+    for (const [code, owner] of this.referralCodes) if (owner === phoneKey) return code;
+    let code = referralCodeForPhone(phoneKey);
+    let n = 1;
+    while (this.referralCodes.has(code)) code = `${referralCodeForPhone(phoneKey)}${n++}`;
+    this.referralCodes.set(code, phoneKey);
+    return code;
+  }
+
+  getReferralCode(phone: string) {
+    const phoneKey = normalizePhoneKey(phone);
+    if (!phoneKey) throw new BadRequestException('A valid phone number is required');
+    const code = this.ensureReferralCode(phoneKey);
+    return {
+      data: {
+        phone: phoneKey,
+        code,
+        rewardPaise: REFERRAL_REWARD_PAISE,
+        shareText: `Join GiriCab hill taxis with my code ${code} — we both get ₹250 wallet credit after your first completed trip.`,
+      },
+    };
+  }
+
+  applyReferral(phone: string, code: string) {
+    const invitedPhone = normalizePhoneKey(phone);
+    if (!invitedPhone) throw new BadRequestException('A valid phone number is required');
+    if (this.flags && !this.flags.isEnabled('referrals', { subject: invitedPhone })) {
+      throw new ForbiddenException('Referrals are currently paused');
+    }
+    const cleanCode = String(code || '').trim().toUpperCase();
+    const inviterPhone = this.referralCodes.get(cleanCode);
+    if (!inviterPhone) throw new BadRequestException('Invalid referral code');
+    if (inviterPhone === invitedPhone) throw new BadRequestException('You cannot use your own referral code');
+    if (this.referralAttributions.has(invitedPhone)) throw new BadRequestException('This number already has a referral attribution');
+    const attr: ReferralAttribution = { code: cleanCode, inviterPhone, invitedPhone, createdAt: new Date().toISOString() };
+    this.referralAttributions.set(invitedPhone, attr);
+    return { data: attr };
+  }
+
+  settleReferralForBooking(bookingId: string, customerPhone: string, bookingStatus: string) {
+    const invitedPhone = normalizePhoneKey(customerPhone);
+    const attr = this.referralAttributions.get(invitedPhone);
+    const decision = evaluateReferralSettlement({ bookingStatus, attribution: attr });
+    if (!decision.eligible) return { settled: false, reason: decision.reason };
+    if (this.flags && !this.flags.isEnabled('referrals', { subject: invitedPhone })) {
+      return { settled: false, reason: 'referrals paused' };
+    }
+    attr!.settledBookingId = bookingId;
+    attr!.settledAt = new Date().toISOString();
+    this.creditWallet(attr!.inviterPhone, REFERRAL_REWARD_PAISE, 'referral_reward');
+    this.creditWallet(invitedPhone, REFERRAL_REWARD_PAISE, 'referral_welcome');
+    return { settled: true, inviterPhone: attr!.inviterPhone, invitedPhone, rewardPaise: REFERRAL_REWARD_PAISE };
+  }
+
+  getReferralStats(phone: string) {
+    const phoneKey = normalizePhoneKey(phone);
+    const code = phoneKey ? this.ensureReferralCode(phoneKey) : '';
+    const mine = [...this.referralAttributions.values()].filter((a) => a.inviterPhone === phoneKey);
+    const settled = mine.filter((a) => a.settledBookingId);
+    return {
+      data: {
+        phone: phoneKey,
+        code,
+        rewardPaise: REFERRAL_REWARD_PAISE,
+        invitedCount: mine.length,
+        settledCount: settled.length,
+        pendingCount: mine.length - settled.length,
+        earnedPaise: settled.length * REFERRAL_REWARD_PAISE,
+        myAttribution: this.referralAttributions.get(phoneKey) || null,
+        attributions: mine,
+      },
+    };
+  }
+
+  listReferrals() {
+    const all = [...this.referralAttributions.values()];
+    const settled = all.filter((a) => a.settledBookingId);
+    return {
+      data: {
+        codesIssued: this.referralCodes.size,
+        attributions: all.length,
+        settled: settled.length,
+        rewardsPaidPaise: settled.length * REFERRAL_REWARD_PAISE * 2,
+        items: all,
+      },
+    };
   }
 }

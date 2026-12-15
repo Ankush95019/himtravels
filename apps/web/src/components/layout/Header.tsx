@@ -6,26 +6,46 @@ import { Menu, X, Phone, MapPin, ChevronRight, Moon, Sun, Globe } from 'lucide-r
 import { useLang, type Lang } from '@/lib/i18n';
 import { useEffect } from 'react';
 import { cn } from '@/lib/utils';
+import { api } from '@/lib/api';
 
-const navLinks = [
+const navLinks: { href: string; key: string; flag?: string }[] = [
   { href: '/routes', key: 'routes' },
-  { href: '/empty-leg-deals', key: 'deals' },
+  { href: '/empty-leg-deals', key: 'deals', flag: 'empty_leg_deals' },
   { href: '/road-status', key: 'road' },
-  { href: '/seat-sharing', key: 'seats' },
-  { href: '/care-ride', key: 'care' },
+  { href: '/seat-sharing', key: 'seats', flag: 'seat_sharing' },
+  { href: '/care-ride', key: 'care', flag: 'care_ride' },
   { href: '/my-bookings', key: 'bookings' },
   { href: '/support', key: 'support' },
 ];
 
 export function Header() {
   const [open, setOpen] = useState(false);
+  const [flags, setFlags] = useState<Record<string, boolean> | null>(null);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const r: any = await api.getFlags();
+        if (alive && r?.data?.flags) setFlags(r.data.flags);
+      } catch { /* fail-open: show all nav entries */ }
+    })();
+    return () => { alive = false; };
+  }, []);
+  const visibleLinks = navLinks.filter((l) => !l.flag || flags === null || flags[l.flag] !== false);
   const { lang, setLang, t } = useLang();
   const [dark, setDark] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
   useEffect(() => { const v = localStorage.getItem('giricab_theme') === 'dark'; setDark(v); document.documentElement.classList.toggle('dark', v); }, []);
   const toggleDark = () => { const v = !dark; setDark(v); document.documentElement.classList.toggle('dark', v); try { localStorage.setItem('giricab_theme', v ? 'dark' : 'light'); } catch {} };
 
   return (
-    <header className="sticky top-0 z-50 border-b border-[#E8E3DA]/80 bg-[#FCFAF7]/90 backdrop-blur-xl">
+    <header className={`sticky top-0 z-50 border-b border-[#E8E3DA]/80 bg-[#FCFAF7]/90 backdrop-blur-xl transition-shadow duration-300 ${scrolled ? 'shadow-[0_10px_36px_rgba(18,40,32,0.10)]' : ''}`}>
       <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-brand-600 via-saffron-400 to-coral-400" />
       <div className="container-page flex h-[72px] items-center justify-between gap-4">
         <Link href="/" className="group flex items-center gap-2.5" aria-label="GiriCab home">
@@ -43,7 +63,7 @@ export function Header() {
         </Link>
 
         <nav className="hidden items-center gap-1 lg:flex" aria-label="Primary">
-          {navLinks.map((link) => (
+          {visibleLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}
@@ -93,7 +113,7 @@ export function Header() {
         )}
       >
         <nav className="container-page flex flex-col gap-1 py-4" aria-label="Mobile">
-          {navLinks.map((link) => (
+          {visibleLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}

@@ -8,15 +8,15 @@ import { RoadStatus } from '@/components/home/RoadStatus';
 import { Testimonials } from '@/components/home/Testimonials';
 import { Faq } from '@/components/home/Faq';
 import { CtaBand } from '@/components/home/CtaBand';
-import { Reveal } from '@/components/ui/Reveal';
+import { RouteTicker } from '@/components/home/RouteTicker';
+import { BackToTop } from '@/components/ui/BackToTop';
 
 export default function HomePage() {
   return (
     <>
       <Hero />
-      <Reveal delay={0.05} y={10}>
-        <TrustBar />
-      </Reveal>
+      <RouteTicker />
+      <TrustBar />
       <PopularRoutes />
       <WhyGiriCab />
       <VehicleShowcase />
@@ -25,6 +25,7 @@ export default function HomePage() {
       <Testimonials />
       <Faq />
       <CtaBand />
+      <BackToTop />
     </>
   );
 }
