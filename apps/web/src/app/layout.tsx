@@ -45,6 +45,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" suppressHydrationWarning>
       <body className="min-h-screen bg-sand-50 text-ink-900 antialiased">
+        {/* Pre-paint: apply saved theme before first render (no white flash in dark mode) */}
+        <script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem('giricab_theme');if(t==='dark'){document.documentElement.classList.add('dark')}document.documentElement.style.background=t==='dark'?'#0E1714':'#FCFAF7'}catch(e){}` }} />
         <script dangerouslySetInnerHTML={{ __html: `if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))}` }} />
         <LanguageProvider>
           <Header />

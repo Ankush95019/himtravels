@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { LayoutDashboard, CalendarCheck, Car, Route, IndianRupee, Shield, ArrowLeft, LogOut, Mountain, Sparkles, Radar, CloudSnow, TicketPercent, Star, LifeBuoy, Wallet, ScrollText, TrendingUp, BookOpen, BarChart3, ShieldCheck, Gift, Rocket, ToggleLeft, SlidersHorizontal, MapPin } from 'lucide-react';
+import { LayoutDashboard, CalendarCheck, Car, Users, Route, IndianRupee, Shield, ArrowLeft, LogOut, Mountain, Sparkles, Radar, CloudSnow, TicketPercent, Star, LifeBuoy, Wallet, ScrollText, TrendingUp, BookOpen, BarChart3, ShieldCheck, Gift, Rocket, ToggleLeft, SlidersHorizontal, MapPin } from 'lucide-react';
 import { getAdminSession, clearAdminSession, type AdminSession } from '@/lib/admin-auth';
 
 const navGroups: { label: string; items: { href: string; label: string; icon: typeof LayoutDashboard }[] }[] = [
@@ -19,6 +19,7 @@ const navGroups: { label: string; items: { href: string; label: string; icon: ty
     items: [
       { href: '/admin/bookings', label: 'Bookings', icon: CalendarCheck },
       { href: '/admin/drivers', label: 'Drivers & Vehicles', icon: Car },
+      { href: '/admin/customers', label: 'Customers', icon: Users },
       { href: '/admin/driver-kyc', label: 'Driver KYC', icon: ShieldCheck },
       { href: '/admin/dispatch', label: 'Dispatch AI', icon: Radar },
       { href: '/admin/road-alerts', label: 'Road alerts', icon: CloudSnow },

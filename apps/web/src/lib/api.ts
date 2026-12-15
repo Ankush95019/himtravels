@@ -66,6 +66,22 @@ export const api = {
   getInvoice: (bookingId: string) => request<any>(`/bookings/${bookingId}/invoice`),
   requestOtp: (body: any) => request<any>('/auth/otp/request', { method: 'POST', body: JSON.stringify(body) }),
   verifyOtp: (body: any) => request<any>('/auth/otp/verify', { method: 'POST', body: JSON.stringify(body) }),
+  // Customer auth: email/password + Google (phone OTP above reuses these)
+  registerEmail: (body: { name: string; email: string; password: string }) =>
+    request<any>('/auth/register', { method: 'POST', body: JSON.stringify(body) }),
+  loginEmail: (body: { email: string; password: string }) =>
+    request<any>('/auth/login', { method: 'POST', body: JSON.stringify(body) }),
+  loginGoogle: (idToken: string) =>
+    request<any>('/auth/google', { method: 'POST', body: JSON.stringify({ idToken }) }),
+  // Admin: customer management
+  adminCustomers: () => request<any>('/admin/customers'),
+  setCustomerBlocked: (id: string, blocked: boolean) =>
+    request<any>(`/admin/customers/${id}`, { method: 'PATCH', body: JSON.stringify({ blocked }) }),
+  // Admin: fleet management
+  adminDrivers: () => request<any>('/admin/drivers'),
+  createDriver: (body: any) => request<any>('/admin/drivers', { method: 'POST', body: JSON.stringify(body) }),
+  updateDriver: (id: string, body: any) => request<any>(`/admin/drivers/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deleteDriver: (id: string) => request<any>(`/admin/drivers/${id}`, { method: 'DELETE' }),
   // Platform (Phase 2/3)
   roadAlerts: () => request<any>('/road-alerts'),
   createRoadAlert: (body: any) => request<any>('/road-alerts', { method: 'POST', body: JSON.stringify(body) }),
@@ -84,6 +100,8 @@ export const api = {
   getReferralStats: (phone: string) => request<any>(`/referrals/${encodeURIComponent(phone)}`),
   listReferrals: () => request<any>('/admin/referrals'),
   getWallet: (phone: string) => request<any>(`/wallet/${encodeURIComponent(phone)}`),
+  creditWallet: (body: { phone: string; amountPaise: number; reason?: string }) =>
+    request<any>('/wallet/credit', { method: 'POST', body: JSON.stringify(body) }),
   listCityLaunches: () => request<any>('/admin/city-launches'),
   createCityLaunch: (city: string, cityId?: string) => request<any>('/admin/city-launches', { method: 'POST', body: JSON.stringify({ city, cityId }) }),
   updateCityLaunch: (city: string, body: any) => request<any>(`/admin/city-launches/${encodeURIComponent(city)}`, { method: 'PATCH', body: JSON.stringify(body) }),

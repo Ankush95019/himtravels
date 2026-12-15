@@ -1,0 +1,108 @@
+import { describe, expect, it, vi, afterEach } from 'vitest';
+import { AuthService } from './auth.service';
+
+describe('AuthService email/password', () => {
+  afterEach(() => {
+    delete process.env.GOOGLE_CLIENT_ID;
+    vi.unstubAllGlobals();
+  });
+
+  it('registers and logs in with email + password', async () => {
+    const svc = new AuthService();
+    const reg: any = await svc.registerEmail({ name: 'Asha Rana', email: ' Asha@Example.com ', password: 'hillride123' });
+    expect(reg.user.email).toBe('asha@example.com');
+    expect(reg.user.name).toBe('Asha Rana');
+    expect(reg.user.passwordHash).toBeUndefined();
+    expect(reg.accessToken).toBeTruthy();
+
+    const login: any = await svc.loginEmail({ email: 'asha@example.com', password: 'hillride123' });
+    expect(login.user.id).toBe(reg.user.id);
+  });
+
+  it('rejects duplicate registration and wrong passwords', async () => {
+    const svc = new AuthService();
+    await svc.registerEmail({ name: 'Asha Rana', email: 'asha@example.com', password: 'hillride123' });
+    await expect(
+      svc.registerEmail({ name: 'Asha Rana', email: 'asha@example.com', password: 'hillride123' }),
+    ).rejects.toThrow(/already exists/);
+    await expect(svc.loginEmail({ email: 'asha@example.com', password: 'wrong-pass-1' })).rejects.toThrow(
+      /Invalid email or password/,
+    );
+    await expect(svc.loginEmail({ email: 'nobody@example.com', password: 'hillride123' })).rejects.toThrow(
+      /Invalid email or password/,
+    );
+  });
+
+  it('validates name, email and password length', async () => {
+    const svc = new AuthService();
+    await expect(svc.registerEmail({ name: 'A', email: 'a@b.com', password: 'hillride123' })).rejects.toThrow(/full name/);
+    await expect(svc.registerEmail({ name: 'Asha Rana', email: 'not-an-email', password: 'hillride123' })).rejects.toThrow(/valid email/);
+    await expect(svc.registerEmail({ name: 'Asha Rana', email: 'a@b.com', password: 'short' })).rejects.toThrow(/at least 8/);
+  });
+
+  it('blocks a blocked customer from signing in again', async () => {
+    const svc = new AuthService();
+    const reg: any = await svc.registerEmail({ name: 'Asha Rana', email: 'asha@example.com', password: 'hillride123' });
+    svc.setUserBlocked(reg.user.id, true);
+    await expect(svc.loginEmail({ email: 'asha@example.com', password: 'hillride123' })).rejects.toThrow(/blocked/);
+    svc.setUserBlocked(reg.user.id, false);
+    const again: any = await svc.loginEmail({ email: 'asha@example.com', password: 'hillride123' });
+    expect(again.user.id).toBe(reg.user.id);
+  });
+
+  it('lists customers for admin without password hashes', async () => {
+    const svc = new AuthService();
+    await svc.registerEmail({ name: 'Asha Rana', email: 'asha@example.com', password: 'hillride123' });
+    const list = svc.listUsersAdmin();
+    expect(list).toHaveLength(1);
+    expect(list[0].email).toBe('asha@example.com');
+    expect((list[0] as any).passwordHash).toBeUndefined();
+    expect((list[0] as any).hasPassword).toBe(true);
+  });
+});
+
+describe('AuthService Google sign-in', () => {
+  afterEach(() => {
+    delete process.env.GOOGLE_CLIENT_ID;
+  });
+
+  const okFetch = (info: any) =>
+    (async () => ({ ok: true, status: 200, json: async () => info })) as any;
+
+  it('creates (then reuses) a customer from a valid Google token', async () => {
+    const svc = new AuthService();
+    const info = { email: 'Gita@Gmail.com', name: 'Gita Negi', email_verified: 'true', aud: 'client-123' };
+    const first: any = await svc.loginGoogle('valid-token', okFetch(info));
+    expect(first.user.email).toBe('gita@gmail.com');
+    expect(first.user.provider).toBe('google');
+    const second: any = await svc.loginGoogle('valid-token', okFetch(info));
+    expect(second.user.id).toBe(first.user.id);
+  });
+
+  it('rejects invalid, unverified and wrong-audience tokens', async () => {
+    const svc = new AuthService();
+    const badFetch = (async () => ({ ok: false, status: 400, json: async () => ({}) })) as any;
+    await expect(svc.loginGoogle('nope', badFetch)).rejects.toThrow(/Invalid Google token/);
+
+    const unverified = okFetch({ email: 'gita@gmail.com', email_verified: 'false', aud: 'x' });
+    await expect(svc.loginGoogle('tok', unverified)).rejects.toThrow(/not verified/);
+
+    process.env.GOOGLE_CLIENT_ID = 'expected-client';
+    const wrongAud = okFetch({ email: 'gita@gmail.com', email_verified: 'true', aud: 'someone-else' });
+    await expect(svc.loginGoogle('tok', wrongAud)).rejects.toThrow(/audience/);
+  });
+});
+
+describe('AuthService OTP (existing flow)', () => {
+  it('still signs in with the dev master OTP and resolves admin phones', async () => {
+    const svc = new AuthService();
+    await svc.requestOtp('+919812345678', 'LOGIN');
+    const out: any = await svc.verifyOtp('+919812345678', '123456', 'LOGIN');
+    expect(out.user.role).toBe('CUSTOMER');
+    expect(out.accessToken).toBeTruthy();
+
+    await svc.requestOtp('+919800000000', 'LOGIN');
+    const admin: any = await svc.verifyOtp('+919800000000', '123456', 'LOGIN');
+    expect(admin.user.role).toBe('ADMIN');
+  });
+});
