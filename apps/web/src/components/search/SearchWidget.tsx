@@ -1,12 +1,14 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
 import { ArrowLeftRight, Calendar, Clock, MapPin, Users, Briefcase, Search, Plane, Navigation } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { LOCATIONS } from '@/lib/data';
 import { useAppStore, type SearchState } from '@/lib/store';
+import { Select } from '@/components/ui/Select';
+import { DateTimePicker } from '@/components/ui/DateTimePicker';
 
 const bookingTypes: { value: SearchState['bookingType']; label: string; icon?: typeof MapPin }[] = [
   { value: 'ONE_WAY', label: 'One way' },
@@ -28,8 +30,13 @@ export function SearchWidget({ compact, className, onSearch }: Props) {
   const [swapCount, setSwapCount] = useState(0);
   const reduce = useReducedMotion();
 
-  const fromOptions = useMemo(() => LOCATIONS, []);
-  const toOptions = useMemo(() => LOCATIONS, []);
+  const locationOptions = (hpFirst: boolean) => {
+    const tricity = LOCATIONS.filter((l) => ['Chandigarh', 'Punjab', 'Haryana'].includes(l.state))
+      .map((l) => ({ value: l.id, label: l.name, group: 'Chandigarh & Tricity' }));
+    const hp = LOCATIONS.filter((l) => l.state === 'Himachal Pradesh')
+      .map((l) => ({ value: l.id, label: l.name, group: 'Himachal Pradesh' }));
+    return hpFirst ? [...hp, ...tricity] : [...tricity, ...hp];
+  };
 
   const setField = <K extends keyof SearchState>(key: K, value: SearchState[K]) => {
     setSearch({ [key]: value });
@@ -119,28 +126,15 @@ export function SearchWidget({ compact, className, onSearch }: Props) {
           {/* From */}
           <div className={cn(compact ? '' : 'xl:col-span-3')}>
             <label className="label-text" htmlFor="from">Pickup location</label>
-            <div className="search-field relative">
-              <MapPin className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-600" />
-              <select
-                id="from"
-                value={search.fromId}
-                onChange={(e) => setField('fromId', e.target.value)}
-                className="input-field appearance-none py-3.5 pl-10 pr-10"
-              >
-                <option value="">Select pickup</option>
-                <optgroup label="Chandigarh & Tricity">
-                  {fromOptions.filter((l) => ['Chandigarh', 'Punjab', 'Haryana'].includes(l.state)).map((l) => (
-                    <option key={l.id} value={l.id}>{l.name}</option>
-                  ))}
-                </optgroup>
-                <optgroup label="Himachal Pradesh">
-                  {fromOptions.filter((l) => l.state === 'Himachal Pradesh').map((l) => (
-                    <option key={l.id} value={l.id}>{l.name}</option>
-                  ))}
-                </optgroup>
-              </select>
-              <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[#8A9692]">▾</span>
-            </div>
+            <Select
+              id="from"
+              icon={MapPin}
+              value={search.fromId}
+              onChange={(v) => setField('fromId', v)}
+              options={locationOptions(false)}
+              placeholder="Select pickup"
+              ariaLabel="Pickup location"
+            />
           </div>
 
           {/* Swap */}
@@ -162,61 +156,40 @@ export function SearchWidget({ compact, className, onSearch }: Props) {
           {/* To */}
           <div className={cn(compact ? '' : 'xl:col-span-3')}>
             <label className="label-text" htmlFor="to">Drop location</label>
-            <div className="search-field relative">
-              <Navigation className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-saffron-500" />
-              <select
-                id="to"
-                value={search.toId}
-                onChange={(e) => setField('toId', e.target.value)}
-                className="input-field appearance-none py-3.5 pl-10 pr-10"
-              >
-                <option value="">Select drop</option>
-                <optgroup label="Himachal Pradesh">
-                  {toOptions.filter((l) => l.state === 'Himachal Pradesh').map((l) => (
-                    <option key={l.id} value={l.id}>{l.name}</option>
-                  ))}
-                </optgroup>
-                <optgroup label="Chandigarh & Tricity">
-                  {toOptions.filter((l) => ['Chandigarh', 'Punjab', 'Haryana'].includes(l.state)).map((l) => (
-                    <option key={l.id} value={l.id}>{l.name}</option>
-                  ))}
-                </optgroup>
-              </select>
-              <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[#8A9692]">▾</span>
-            </div>
+            <Select
+              id="to"
+              icon={Navigation}
+              iconClassName="text-saffron-500"
+              value={search.toId}
+              onChange={(v) => setField('toId', v)}
+              options={locationOptions(true)}
+              placeholder="Select drop"
+              ariaLabel="Drop location"
+            />
           </div>
 
           {/* Pickup date/time */}
           <div className={cn(compact ? '' : search.bookingType === 'ROUND_TRIP' ? 'xl:col-span-2' : 'xl:col-span-3')}>
             <label className="label-text" htmlFor="pickupAt">Pickup date & time</label>
-            <div className="search-field relative">
-              <Calendar className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B7C76]" />
-              <input
-                id="pickupAt"
-                type="datetime-local"
-                value={search.pickupAt}
-                onChange={(e) => setField('pickupAt', e.target.value)}
-                className="input-field py-3.5 pl-10"
-                min={new Date().toISOString().slice(0, 16)}
-              />
-            </div>
+            <DateTimePicker
+              id="pickupAt"
+              value={search.pickupAt}
+              onChange={(v) => setField('pickupAt', v)}
+              placeholder="Select date & time"
+            />
           </div>
 
           {/* Return date */}
           {search.bookingType === 'ROUND_TRIP' && (
             <div className={cn(compact ? '' : 'xl:col-span-2')}>
               <label className="label-text" htmlFor="returnAt">Return date & time</label>
-              <div className="search-field relative">
-                <Clock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B7C76]" />
-                <input
-                  id="returnAt"
-                  type="datetime-local"
-                  value={search.returnAt}
-                  onChange={(e) => setField('returnAt', e.target.value)}
-                  className="input-field py-3.5 pl-10"
-                  min={search.pickupAt || undefined}
-                />
-              </div>
+              <DateTimePicker
+                id="returnAt"
+                value={search.returnAt}
+                onChange={(v) => setField('returnAt', v)}
+                placeholder="Select date & time"
+                minKey={search.pickupAt ? search.pickupAt.slice(0, 10) : undefined}
+              />
             </div>
           )}
 
@@ -224,20 +197,18 @@ export function SearchWidget({ compact, className, onSearch }: Props) {
           <div className={cn('grid grid-cols-2 gap-3', compact ? '' : search.bookingType === 'ROUND_TRIP' ? 'xl:col-span-1' : 'xl:col-span-2')}>
             <div className={search.bookingType === 'ROUND_TRIP' ? 'col-span-2' : ''}>
               <label className="label-text" htmlFor="pax">Passengers</label>
-              <div className="search-field relative">
-                <Users className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B7C76]" />
-                <select
-                  id="pax"
-                  value={search.passengers}
-                  onChange={(e) => setField('passengers', Number(e.target.value))}
-                  className="input-field appearance-none py-3.5 pl-10 pr-8"
-                >
-                  {[1,2,3,4,5,6,7,8,9,10,12,14,17].map((n) => (
-                    <option key={n} value={n}>{n} {n === 1 ? 'passenger' : 'passengers'}</option>
-                  ))}
-                </select>
-                <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[#8A9692]">▾</span>
-              </div>
+              <Select
+                id="pax"
+                icon={Users}
+                iconClassName="text-[#6B7C76]"
+                value={String(search.passengers)}
+                onChange={(v) => setField('passengers', Number(v))}
+                options={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 17].map((n) => ({
+                  value: String(n),
+                  label: `${n} ${n === 1 ? 'passenger' : 'passengers'}`,
+                }))}
+                ariaLabel="Passengers"
+              />
             </div>
             {search.bookingType !== 'ROUND_TRIP' && !compact && (
               <div className="hidden">

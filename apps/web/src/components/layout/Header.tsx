@@ -11,6 +11,7 @@ import { useLang, type Lang } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring, type Variants } from 'framer-motion';
 import { api } from '@/lib/api';
+import { Select } from '@/components/ui/Select';
 
 const navLinks: { href: string; key: string; flag?: string; icon: typeof RouteIcon; tone: string }[] = [
   { href: '/routes', key: 'routes', icon: RouteIcon, tone: 'bg-gradient-to-br from-brand-100 to-brand-200/70 text-brand-700 ring-brand-200' },
@@ -145,9 +146,7 @@ export function Header() {
         <div className="hidden items-center gap-3 lg:flex">
           <label className="sr-only" htmlFor="lang-select">Language</label>
           <Globe className="h-4 w-4 text-[#6B7C76]" aria-hidden />
-          <select id="lang-select" aria-label="Language" value={lang} onChange={(e) => setLang(e.target.value as Lang)} className="rounded-lg border border-[#E8E3DA] bg-white px-2 py-1.5 text-sm transition-colors hover:border-brand-300 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100">
-            <option value="en">EN</option><option value="hi">हिंदी</option><option value="pa">ਪੰਜਾਬੀ</option>
-          </select>
+          <Select id="lang-select" ariaLabel="Language" size="sm" value={lang} onChange={(v) => setLang(v as Lang)} options={[{ value: 'en', label: 'EN' }, { value: 'hi', label: 'हिंदी' }, { value: 'pa', label: 'ਪੰਜਾਬੀ' }]} className="w-auto flex-none" />
           <motion.button
             type="button"
             onClick={toggleDark}
@@ -266,15 +265,7 @@ export function Header() {
                   <div className="flex items-center gap-2">
                     <Globe className="h-4 w-4 text-[#6B7C76]" aria-hidden />
                     <label className="sr-only" htmlFor="lang-select-mobile">Language</label>
-                    <select
-                      id="lang-select-mobile"
-                      aria-label="Language"
-                      value={lang}
-                      onChange={(e) => setLang(e.target.value as Lang)}
-                      className="rounded-lg border border-[#E8E3DA] bg-white px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100"
-                    >
-                      <option value="en">EN</option><option value="hi">हिंदी</option><option value="pa">ਪੰਜਾਬੀ</option>
-                    </select>
+                    <Select id="lang-select-mobile" ariaLabel="Language" size="sm" value={lang} onChange={(v) => setLang(v as Lang)} options={[{ value: 'en', label: 'EN' }, { value: 'hi', label: 'हिंदी' }, { value: 'pa', label: 'ਪੰਜਾਬੀ' }]} className="w-auto flex-none" />
                   </div>
                   <button
                     type="button"

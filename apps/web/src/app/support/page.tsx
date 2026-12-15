@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { MessageCircle, PhoneCall, Ticket, ShieldCheck } from 'lucide-react';
 import { api, isApiEnabled } from '@/lib/api';
+import { Select } from '@/components/ui/Select';
 
 const FAQS = [
   { q: 'Is the price really all-inclusive?', a: 'Yes — tolls, HP entry tax (where applicable), driver allowance, night charge and GST are itemised before payment and frozen (All-Inclusive Price Lock). If we ever charge extra that was not your own add-on, we refund the difference.' },
@@ -39,9 +40,19 @@ export default function SupportPage() {
           <div className="mt-4 grid gap-3">
             <input required placeholder="Subject" value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} className="input-field" />
             <div className="grid grid-cols-2 gap-3">
-              <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="input-field">
-                <option>GENERAL</option><option>LOST_AND_FOUND</option><option>REFUND</option><option>DRIVER_BEHAVIOUR</option><option>CALLBACK</option><option>RESCHEDULE</option>
-              </select>
+              <Select
+                value={form.category}
+                onChange={(v) => setForm({ ...form, category: v })}
+                ariaLabel="Category"
+                options={[
+                  { value: 'GENERAL', label: 'General question' },
+                  { value: 'LOST_AND_FOUND', label: 'Lost & found' },
+                  { value: 'REFUND', label: 'Refund' },
+                  { value: 'DRIVER_BEHAVIOUR', label: 'Driver behaviour' },
+                  { value: 'CALLBACK', label: 'Request a callback' },
+                  { value: 'RESCHEDULE', label: 'Reschedule a trip' },
+                ]}
+              />
               <input placeholder="Phone (for callback)" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="input-field" />
             </div>
             <input placeholder="Booking ID / number (optional)" value={form.bookingId} onChange={(e) => setForm({ ...form, bookingId: e.target.value })} className="input-field" />

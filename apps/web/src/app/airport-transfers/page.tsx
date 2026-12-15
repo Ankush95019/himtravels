@@ -7,6 +7,7 @@ import { ROUTES, getRouteLabel } from '@/lib/data';
 import { formatPaise } from '@/lib/utils';
 import { computeFare } from '@/lib/pricing';
 import { getFareRule } from '@/lib/data';
+import { DatePicker } from '@/components/ui/DateTimePicker';
 
 export default function AirportTransfersPage() {
   const [flightNo, setFlightNo] = useState('');
@@ -32,7 +33,7 @@ export default function AirportTransfersPage() {
         <p className="font-display text-xl">Flight status checker</p>
         <div className="mt-4 flex flex-wrap gap-3">
           <input value={flightNo} onChange={(e) => setFlightNo(e.target.value.toUpperCase())} placeholder="Flight no. e.g. AI-462" className="input-field max-w-56 uppercase" aria-label="Flight number" />
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="input-field max-w-52" aria-label="Flight date" />
+          <DatePicker value={date} onChange={setDate} ariaLabel="Flight date" placeholder="Flight date" className="w-full max-w-52" />
           <button onClick={check} disabled={!flightNo.trim()} className="btn-primary disabled:opacity-50"><Search className="h-4 w-4" /> Check status</button>
         </div>
         {err ? <p className="mt-3 text-sm text-amber-700">{err}</p> : null}
