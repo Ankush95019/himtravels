@@ -422,14 +422,15 @@ export function Header() {
             </div>
 
             {/* Compact mobile actions: responsive book CTA + animated hamburger */}
-            <div className="flex flex-none items-center gap-2 lg:hidden">
+            <div className="ml-auto flex flex-none items-center gap-1.5 lg:hidden">
               <Link
                 href="/search"
                 aria-label={t('book')}
-                className="btn-accent flex h-10 w-10 flex-none items-center justify-center rounded-full p-0 text-xs shadow-[0_6px_16px_rgba(242,169,59,0.45)] min-[380px]:h-auto min-[380px]:w-auto min-[380px]:gap-2 min-[380px]:px-4 min-[380px]:py-2"
+                title={t('book')}
+                className="btn-accent flex h-10 min-h-10 w-10 min-w-10 flex-none items-center justify-center rounded-full p-0 text-xs shadow-[0_6px_16px_rgba(242,169,59,0.45)] min-[480px]:h-auto min-[480px]:min-h-0 min-[480px]:w-auto min-[480px]:min-w-0 min-[480px]:gap-2 min-[480px]:px-4 min-[480px]:py-2"
               >
                 <MapPin className="h-4 w-4 flex-none" aria-hidden />
-                <span className="sr-only min-[380px]:not-sr-only">{t('book')}</span>
+                <span className="sr-only min-[480px]:not-sr-only">{t('book')}</span>
               </Link>
               <motion.button
                 type="button"
