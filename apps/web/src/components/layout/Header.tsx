@@ -253,7 +253,7 @@ export function Header() {
           />
 
           <div className={cn(
-            'flex items-center justify-between gap-3 px-3 transition-[padding] duration-500 ease-out sm:px-3.5 lg:gap-7',
+            'flex min-w-0 items-center justify-between gap-2 px-2.5 transition-[padding] duration-500 ease-out sm:gap-3 sm:px-3.5 lg:gap-7',
             scrolled ? 'py-1.5' : 'py-2.5',
           )}>
             {/* Logo — mark + wordmark shrink a touch when scrolled; tagline folds away */}
@@ -272,7 +272,7 @@ export function Header() {
                   Giri<span className="text-saffron-500">Cab</span>
                 </span>
                 <span aria-hidden={scrolled} className={cn(
-                  'overflow-hidden whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.22em] text-[#6B7C76] transition-all duration-500 dark:text-[#8FA79B]',
+                  'hidden overflow-hidden whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.22em] text-[#6B7C76] transition-all duration-500 sm:block dark:text-[#8FA79B]',
                   scrolled ? 'mt-0 max-h-0 opacity-0' : 'mt-0.5 max-h-4 opacity-100',
                 )}>
                   Hill rides, done right
@@ -421,44 +421,17 @@ export function Header() {
               </Link>
             </div>
 
-            {/* Mobile actions: book + theme + animated hamburger */}
-            <div className="flex flex-none items-center gap-2 lg:hidden">
+            {/* Compact mobile actions: responsive book CTA + animated hamburger */}
+            <div className="ml-auto flex flex-none items-center gap-1.5 lg:hidden">
               <Link
                 href="/search"
-                className="btn-accent rounded-full px-4 py-2 text-xs shadow-[0_6px_16px_rgba(242,169,59,0.45)]"
+                aria-label={t('book')}
+                title={t('book')}
+                className="btn-accent flex h-10 min-h-10 w-10 min-w-10 flex-none items-center justify-center rounded-full p-0 text-xs shadow-[0_6px_16px_rgba(242,169,59,0.45)] min-[480px]:h-auto min-[480px]:min-h-0 min-[480px]:w-auto min-[480px]:min-w-0 min-[480px]:gap-2 min-[480px]:px-4 min-[480px]:py-2"
               >
-                <MapPin className="h-3.5 w-3.5" aria-hidden />
-                {t('book')}
+                <MapPin className="h-4 w-4 flex-none" aria-hidden />
+                <span className="sr-only min-[480px]:not-sr-only">{t('book')}</span>
               </Link>
-              {customer && (
-                <Link
-                  href="/my-bookings"
-                  aria-label="My bookings"
-                  className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-xs font-bold text-white shadow-soft transition-transform active:scale-95"
-                >
-                  {customerInitials(customer.user)}
-                </Link>
-              )}
-              <motion.button
-                type="button"
-                onClick={toggleDark}
-                whileTap={{ scale: 0.9 }}
-                aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E8E3DA] bg-white text-[#4D5F59] transition-colors hover:border-brand-300 hover:text-brand-700 dark:border-white/15 dark:bg-white/5 dark:text-[#C9D8D0] dark:hover:text-brand-200"
-              >
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.span
-                    key={dark ? 'sun' : 'moon'}
-                    initial={{ rotate: reduce ? 0 : -70, opacity: 0, scale: 0.5 }}
-                    animate={{ rotate: 0, opacity: 1, scale: 1 }}
-                    exit={{ rotate: reduce ? 0 : 70, opacity: 0, scale: 0.5 }}
-                    transition={{ type: 'spring', stiffness: 320, damping: 22 }}
-                    className="flex"
-                  >
-                    {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-                  </motion.span>
-                </AnimatePresence>
-              </motion.button>
               <motion.button
                 type="button"
                 whileTap={{ scale: 0.92 }}
@@ -545,6 +518,15 @@ export function Header() {
                     <Globe className="h-4 w-4 text-[#6B7C76] dark:text-[#8FA79B]" aria-hidden />
                     <label className="sr-only" htmlFor="lang-select-mobile">Language</label>
                     <Select id="lang-select-mobile" ariaLabel="Language" size="sm" value={lang} onChange={(v) => setLang(v as Lang)} options={[{ value: 'en', label: 'EN' }, { value: 'hi', label: 'हिंदी' }, { value: 'pa', label: 'ਪੰਜਾਬੀ' }]} className="w-auto flex-none" />
+                    <button
+                      type="button"
+                      onClick={toggleDark}
+                      aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+                      className="ml-auto inline-flex h-9 items-center gap-2 rounded-full border border-[#D8D3C9] bg-white px-3 text-xs font-semibold text-[#3E4F4A] transition hover:border-brand-300 hover:text-brand-700 dark:border-white/15 dark:bg-white/5 dark:text-[#D7E4DD]"
+                    >
+                      {dark ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
+                      {dark ? 'Light mode' : 'Dark mode'}
+                    </button>
                   </div>
                   {customer ? (
                     <div className="mb-3 flex items-center gap-3 rounded-2xl bg-brand-50 px-3 py-2.5 dark:bg-brand-500/10">
@@ -582,14 +564,6 @@ export function Header() {
                     {supportPhone}
                     <span className="ml-1 text-xs text-[#7A8783] dark:text-[#8FA79B]">(24x7 support)</span>
                   </a>
-                  <Link
-                    href="/search"
-                    onClick={() => setOpen(false)}
-                    className="btn-accent mt-2 w-full justify-center rounded-full py-3 shadow-[0_10px_24px_rgba(242,169,59,0.45)]"
-                  >
-                    <MapPin className="h-4 w-4" aria-hidden />
-                    Book a cab
-                  </Link>
                 </motion.div>
               </motion.nav>
             </motion.div>
